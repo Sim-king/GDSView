@@ -1,0 +1,342 @@
+<view class="page {{isLandscape ? 'is-landscape' : ''}} {{mode === 'view' ? 'page-view theme-' + theme : 'page-pick'}}">
+    <!-- ==================== 阶段一：独立选版图页 ==================== -->
+    <block wx:if="{{mode === 'pick'}}">
+        <view class="pick-hero">
+            <text class="pick-eyebrow">THREE.JS · 3D SCHEMATIC</text>
+            <text class="pick-title">版图 3D 立体示意图</text>
+            <text class="pick-sub">将二维 GDS 工艺层转化为可交互 3D 立体结构，便于工程展示、工艺叠层讨论与科研配图。</text>
+        </view>
+
+        <!-- 体量建议提示卡 -->
+        <view class="tip-card">
+            <view class="tip-badge">建议</view>
+            <view class="tip-body">
+                <text class="tip-title">请优先导入中小型器件或子单元版图</text>
+                <text class="tip-desc">推荐单文件 ≤ 2 MB 或 ≤ 5,000 图形。超大整片芯片会消耗较多手机显存并触发自动抽稀；若文件较大，可先截取局部器件，或在进入 3D 后切换至单个 Cell。</text>
+            </view>
+        </view>
+
+        <!-- 微信聊天导入 -->
+        <view class="action-card action-primary" bindtap="handleImportChat" hover-class="action-pressed">
+            <view class="action-icon icon-blue">
+                <text class="action-icon-txt">＋</text>
+            </view>
+            <view class="action-main">
+                <text class="action-title">从微信聊天导入 GDS</text>
+                <text class="action-desc">选择 .gds / .gdsii 文件，本地转换不上传</text>
+            </view>
+            <text class="action-arrow">›</text>
+        </view>
+
+        <!-- 一键内置示例 -->
+        <view class="action-card action-demo" bindtap="handleOpenDemo" hover-class="action-pressed">
+            <view class="action-icon icon-indigo">
+                <text class="action-icon-txt">3D</text>
+            </view>
+            <view class="action-main">
+                <text class="action-title">体验内置示例 · 硅光微环调制器</text>
+                <text class="action-desc">7 层 SOI 显式叠层（波导 / 浅刻蚀 / 加热器 / Via1 / M1 / Via2 / 焊盘）</text>
+            </view>
+            <text class="action-arrow">›</text>
+        </view>
+
+        <!-- 本机已有版图快速选择 -->
+        <view class="section-head" wx:if="{{localFiles.length > 0}}">
+            <text class="section-title">从本机版图库选择</text>
+            <text class="section-count">{{localFiles.length}}</text>
+        </view>
+
+        <view class="local-list" wx:if="{{localFiles.length > 0}}">
+            <view
+                class="local-item"
+                wx:for="{{localFiles}}"
+                wx:key="id"
+                data-id="{{item.id}}"
+                bindtap="handlePickLocal"
+                hover-class="local-pressed"
+            >
+                <view class="local-main">
+                    <text class="local-name">{{item.name}}</text>
+                    <text class="local-meta">{{item.metaText}}</text>
+                </view>
+                <text class="local-warn" wx:if="{{item.isLarge}}">较大</text>
+                <text class="local-arrow">›</text>
+            </view>
+        </view>
+
+        <view class="pick-foot">
+            <text class="pick-foot-text">独立 3D 模块 · 支持旋转缩放、工艺模板、层间爆炸、实时截面剖切与白底论文截图</text>
+        </view>
+    </block>
+
+    <!-- ==================== 阶段二：3D 交互视图 ==================== -->
+    <block wx:else>
+        <!-- 顶部工具栏（纯图模式下隐藏） -->
+        <view class="top-bar" wx:if="{{!cleanMode}}">
+            <view class="top-btn" bindtap="handleBackToPick" hover-class="btn-pressed">换图</view>
+            <view class="top-title-wrap" bindtap="handleOpenDrawer" data-drawer="cells" hover-class="btn-pressed">
+                <text class="top-file">{{fileName}}</text>
+                <view class="top-cell-row">
+                    <text class="top-cell">{{activeCell || 'TOP'}}</text>
+                    <text class="top-cell-more" wx:if="{{cellCount > 1}}">▾ {{cellCount}} 单元</text>
+                </view>
+            </view>
+            <view class="top-actions">
+                <view class="top-chip" bindtap="handleToggleTheme" hover-class="btn-pressed">
+                    {{theme === 'dark' ? '白底' : '深底'}}
+                </view>
+                <view class="top-chip chip-accent" bindtap="handleExportImage" hover-class="btn-pressed">存图</view>
+            </view>
+        </view>
+
+        <!-- 主 WebGL 画布区 -->
+        <view class="stage">
+            <canvas
+                type="webgl"
+                id="view3d-canvas"
+                class="gl-canvas"
+                disable-scroll="true"
+                bindtouchstart="onCanvasTouchStart"
+                bindtouchmove="onCanvasTouchMove"
+                bindtouchend="onCanvasTouchEnd"
+                bindtouchcancel="onCanvasTouchEnd"
+            ></canvas>
+
+            <!-- 错误兜底提示 -->
+            <view class="stage-error" wx:if="{{webglError}}">
+                <text class="stage-error-title">3D 渲染不可用</text>
+                <text class="stage-error-desc">{{webglError}}</text>
+                <view class="stage-error-btn" bindtap="handleBackToPick">返回选文件</view>
+            </view>
+
+            <!-- 悬浮尺度信息与独立告警条（源完整性 vs 渲染抽稀分离显示） -->
+            <view class="hud-top" wx:if="{{!cleanMode && !webglError}}">
+                <view class="hud-pill">
+                    <text class="hud-text">{{sizeSummary}} · {{statsSummary}} · {{zFactorLabel}}</text>
+                </view>
+                <view class="hud-danger" wx:if="{{sourceIncomplete}}" bindtap="handleOpenDrawer" data-drawer="cells">
+                    <text class="hud-warn-text">{{sourceIncompleteBanner}}</text>
+                </view>
+                <view class="hud-warn" wx:if="{{renderTruncated}}" bindtap="handleOpenDrawer" data-drawer="cells">
+                    <text class="hud-warn-text">{{renderTruncatedBanner}}</text>
+                </view>
+                <view class="hud-danger" wx:if="{{saveFailedNotice}}" bindtap="handleRetrySaveStackup">
+                    <text class="hud-warn-text">{{saveFailedNotice}}</text>
+                </view>
+            </view>
+
+            <!-- 纯图模式退出按钮 -->
+            <view class="clean-exit" wx:if="{{cleanMode}}" bindtap="handleToggleCleanMode" hover-class="btn-pressed">
+                退出纯图
+            </view>
+
+            <!-- 右侧便捷缩放与纯图按钮 -->
+            <view class="side-tools" wx:if="{{!cleanMode && !webglError}}">
+                <view class="side-btn" bindtap="handleZoomIn" hover-class="btn-pressed">＋</view>
+                <view class="side-btn" bindtap="handleZoomOut" hover-class="btn-pressed">－</view>
+                <view class="side-btn side-btn-sm" bindtap="handleToggleCleanMode" hover-class="btn-pressed">纯图</view>
+            </view>
+        </view>
+
+        <!-- 底部控制面板 -->
+        <view class="dock {{panelCollapsed ? 'dock-collapsed' : ''}}" wx:if="{{!cleanMode && !webglError}}">
+            <!-- 第一行：预设视角 + 折叠按钮 -->
+            <view class="dock-row dock-views">
+                <view class="pill-btn" bindtap="handlePresetView" data-view="iso" hover-class="btn-pressed">等轴测</view>
+                <view class="pill-btn" bindtap="handlePresetView" data-view="top" hover-class="btn-pressed">俯视</view>
+                <view class="pill-btn" bindtap="handlePresetView" data-view="front" hover-class="btn-pressed">正视</view>
+                <view class="pill-btn" bindtap="handlePresetView" data-view="side" hover-class="btn-pressed">侧视</view>
+                <view class="pill-btn pill-primary" bindtap="handleOpenDrawer" data-drawer="stackup" hover-class="btn-pressed">
+                    层叠({{stackupLayers.length}})
+                </view>
+                <view class="pill-btn pill-ghost" bindtap="handleTogglePanel" hover-class="btn-pressed">
+                    {{panelCollapsed ? '展开' : '收起'}}
+                </view>
+            </view>
+
+            <block wx:if="{{!panelCollapsed}}">
+                <!-- 第二行：工艺模板 + 显示开关 -->
+                <view class="dock-row dock-presets">
+                    <view
+                        wx:for="{{presets}}"
+                        wx:key="id"
+                        class="seg-btn {{presetId === item.id ? 'seg-active' : ''}}"
+                        data-id="{{item.id}}"
+                        bindtap="handleSelectPreset"
+                    >{{item.shortName}}</view>
+                    <view class="seg-sep"></view>
+                    <view class="seg-btn {{showSubstrate ? 'seg-on' : ''}}" bindtap="handleToggleSubstrate">衬底</view>
+                    <view class="seg-btn {{showEdges ? 'seg-on' : ''}}" bindtap="handleToggleEdges">轮廓</view>
+                    <view class="seg-btn {{showGrid ? 'seg-on' : ''}}" bindtap="handleToggleGrid">网格</view>
+                </view>
+
+                <!-- 第三行：Z 轴夸大滑块 -->
+                <view class="slider-row">
+                    <text class="slider-label">Z 高度</text>
+                    <slider
+                        class="slider-ctrl"
+                        min="20"
+                        max="800"
+                        step="10"
+                        value="{{zScalePct}}"
+                        activeColor="#3b82f6"
+                        backgroundColor="#334155"
+                        block-size="16"
+                        bindchanging="onZScaleChanging"
+                        bindchange="onZScaleChange"
+                    />
+                    <text class="slider-val">{{zFactorLabel}}</text>
+                </view>
+
+                <!-- 第四行：层间爆炸视图滑块 -->
+                <view class="slider-row">
+                    <text class="slider-label">层爆炸</text>
+                    <slider
+                        class="slider-ctrl"
+                        min="0"
+                        max="100"
+                        step="2"
+                        value="{{explodePct}}"
+                        activeColor="#6366f1"
+                        backgroundColor="#334155"
+                        block-size="16"
+                        bindchanging="onExplodeChanging"
+                        bindchange="onExplodeChange"
+                    />
+                    <text class="slider-val">{{explodePct}}%</text>
+                </view>
+
+                <!-- 第五行：截面剖切控制 -->
+                <view class="slider-row">
+                    <text class="slider-label">剖切面</text>
+                    <view class="clip-modes">
+                        <view class="clip-btn {{clipAxis === 'none' ? 'clip-active' : ''}}" data-axis="none" bindtap="handleClipAxis">关</view>
+                        <view class="clip-btn {{clipAxis === 'x' ? 'clip-active' : ''}}" data-axis="x" bindtap="handleClipAxis">X切</view>
+                        <view class="clip-btn {{clipAxis === 'y' ? 'clip-active' : ''}}" data-axis="y" bindtap="handleClipAxis">Y切</view>
+                    </view>
+                    <slider
+                        wx:if="{{clipAxis !== 'none'}}"
+                        class="slider-ctrl"
+                        min="-100"
+                        max="100"
+                        step="2"
+                        value="{{clipPosPct}}"
+                        activeColor="#f59e0b"
+                        backgroundColor="#334155"
+                        block-size="16"
+                        bindchanging="onClipPosChanging"
+                        bindchange="onClipPosChange"
+                    />
+                    <text class="slider-hint" wx:else>单指旋转 · 双指缩放/平移</text>
+                </view>
+            </block>
+        </view>
+
+        <!-- 工艺层叠编辑抽屉 -->
+        <view class="drawer-mask" wx:if="{{drawer !== 'none'}}" bindtap="handleCloseDrawer"></view>
+        <view class="drawer" wx:if="{{drawer === 'stackup'}}">
+            <view class="drawer-head">
+                <text class="drawer-title">工艺层叠设置（单位 µm）</text>
+                <text class="drawer-close" bindtap="handleCloseDrawer">完成</text>
+            </view>
+            <view class="rule-bar">
+                <view class="rule-btn rule-btn-primary" bindtap="handleImportRuleChat" hover-class="btn-pressed">
+                    微信导入规则 (JSON/CSV)
+                </view>
+                <view class="rule-btn" bindtap="handleCopyRuleJson" hover-class="btn-pressed">复制 JSON</view>
+            </view>
+            <view class="rule-active" wx:if="{{activeRuleName}}">
+                <text class="rule-active-text">已套用规则：{{activeRuleName}} · {{activeRuleSummary}}</text>
+            </view>
+            <view class="rule-saved" wx:if="{{customRules.length > 0}}">
+                <text class="rule-saved-label">我的规则</text>
+                <scroll-view class="rule-saved-scroll" scroll-x="true">
+                    <view class="rule-saved-list">
+                        <view
+                            class="rule-chip {{activeRuleFingerprint && activeRuleFingerprint === item.fingerprint && presetId === 'custom_rule' ? 'rule-chip-on' : ''}}"
+                            wx:for="{{customRules}}"
+                            wx:key="id"
+                        >
+                            <text class="rule-chip-name" data-id="{{item.id}}" bindtap="handleApplyCustomRule">{{item.name}} ({{item.layerCount}}层)</text>
+                            <text class="rule-chip-del" data-id="{{item.id}}" data-name="{{item.name}}" catchtap="handleDeleteCustomRule">×</text>
+                        </view>
+                    </view>
+                </scroll-view>
+            </view>
+            <view class="drawer-save-err" wx:if="{{saveFailedNotice}}" bindtap="handleRetrySaveStackup" hover-class="btn-pressed">
+                <text class="drawer-save-err-text">{{saveFailedNotice}}</text>
+                <text class="drawer-save-err-btn">重试保存</text>
+            </view>
+            <view class="drawer-note" wx:if="{{stackupAssumed}}">
+                <text class="drawer-note-text">存在未在规则中定义或未核对的图层，当前使用参考假设，请按实际工艺 PDK 核对 Z₀ 与厚度。</text>
+            </view>
+            <scroll-view class="drawer-body" scroll-y="true">
+                <view class="stack-item" wx:for="{{stackupLayers}}" wx:key="key" wx:for-index="idx">
+                    <view class="stack-top">
+                        <view class="stack-vis {{item.visible ? 'vis-on' : 'vis-off'}}" data-idx="{{idx}}" bindtap="handleLayerToggleVisible">
+                            <view class="stack-swatch" style="background: {{item.color}};"></view>
+                            <text class="stack-label">{{item.label}}</text>
+                            <text class="stack-role">{{item.role}}</text>
+                        </view>
+                        <view class="stack-op" data-idx="{{idx}}" bindtap="handleLayerCycleOpacity">
+                            透明 {{item.opacity >= 0.9 ? '实' : item.opacity >= 0.5 ? '半' : '轻'}}
+                        </view>
+                    </view>
+                    <view class="stack-nums">
+                        <view class="stepper">
+                            <text class="stepper-k">Z₀</text>
+                            <view class="step-btn" data-idx="{{idx}}" data-delta="-0.2" bindtap="handleLayerStepZ">−</view>
+                            <text class="step-v">{{item.z0Um}}</text>
+                            <view class="step-btn" data-idx="{{idx}}" data-delta="0.2" bindtap="handleLayerStepZ">+</view>
+                        </view>
+                        <view class="stepper">
+                            <text class="stepper-k">厚H</text>
+                            <view class="step-btn" data-idx="{{idx}}" data-delta="-0.1" bindtap="handleLayerStepThick">−</view>
+                            <text class="step-v">{{item.thicknessUm}}</text>
+                            <view class="step-btn" data-idx="{{idx}}" data-delta="0.1" bindtap="handleLayerStepThick">+</view>
+                        </view>
+                    </view>
+                </view>
+            </scroll-view>
+        </view>
+
+        <!-- Cell 单元切换抽屉 -->
+        <view class="drawer" wx:if="{{drawer === 'cells'}}">
+            <view class="drawer-head">
+                <text class="drawer-title">选择要 3D 展示的单元（Cell）</text>
+                <text class="drawer-close" bindtap="handleCloseDrawer">关闭</text>
+            </view>
+            <view class="cell-search-wrap" wx:if="{{allCells.length > 5}}">
+                <input
+                    class="cell-search-input"
+                    value="{{cellSearch}}"
+                    placeholder="按单元名搜索…"
+                    bindinput="onCellSearchInput"
+                />
+            </view>
+            <scroll-view class="drawer-body" scroll-y="true">
+                <view
+                    class="cell-row {{item.name === activeCell ? 'cell-active' : ''}}"
+                    wx:for="{{filteredCells}}"
+                    wx:key="name"
+                    data-cell="{{item.name}}"
+                    bindtap="handleSwitchCell"
+                >
+                    <text class="cell-name">{{item.name}}</text>
+                    <view class="cell-tags">
+                        <text class="cell-tag" wx:if="{{item.isTop}}">TOP</text>
+                        <text class="cell-cnt" wx:if="{{item.polys}}">{{item.polys}} 图形</text>
+                    </view>
+                </view>
+            </scroll-view>
+        </view>
+    </block>
+
+    <!-- 全局忙碌遮罩 -->
+    <view class="busy-mask" wx:if="{{busy}}">
+        <view class="busy-box">
+            <view class="busy-spin"></view>
+            <text class="busy-txt">{{busyText || '处理中…'}}</text>
+        </view>
+    </view>
+</view>

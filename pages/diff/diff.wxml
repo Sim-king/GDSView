@@ -1,0 +1,435 @@
+<view class="diff-page {{isLandscape ? 'is-landscape' : ''}} {{manualRotated ? 'is-manual-rot' : ''}}" style="{{shellStyle}}">
+    <!-- ========== 阶段 1：选择两个版本的 GDS 文件 ========== -->
+    <scroll-view class="pick-scroll" scroll-y wx:if="{{step === 'pick'}}">
+        <view class="pick-wrap">
+            <view class="pick-hero">
+                <view class="pick-hero-row">
+                    <text class="pick-title">选择要对比的两个版本</text>
+                    <text class="pick-rot-btn" wx:if="{{manualRotated}}" bindtap="toggleRotate">⟳ 恢复竖屏</text>
+                </view>
+                <text class="pick-sub">红色高亮删除区域（仅旧版 A），绿色高亮新增区域（仅新版 B）</text>
+            </view>
+
+            <!-- 旧版 A 槽位 -->
+            <view class="slot-card slot-a {{pickingSlot === 'A' ? 'slot-active' : ''}}" data-slot="A" bindtap="focusSlot">
+                <view class="slot-head">
+                    <view class="slot-tag slot-tag-del">旧版 A · 基准</view>
+                    <text class="slot-legend">红色 = 删除</text>
+                </view>
+                <view class="slot-body">
+                    <view class="slot-file" wx:if="{{fileA}}">
+                        <text class="slot-name">{{fileA.name}}</text>
+                        <text class="slot-meta">{{fileA.sizeText}}{{fileA.detail ? ' · ' + fileA.detail : ''}}{{cellA ? ' · 单元 ' + cellA : ''}}</text>
+                    </view>
+                    <text class="slot-empty" wx:else>点击下方文件列表选择，或从微信导入</text>
+                </view>
+                <view class="slot-ops">
+                    <text class="slot-btn" data-slot="A" catchtap="importForSlot">从微信导入</text>
+                    <text class="slot-btn slot-btn-clear" wx:if="{{fileA}}" data-slot="A" catchtap="clearSlot">清空</text>
+                </view>
+            </view>
+
+            <view class="swap-row">
+                <view class="swap-btn" bindtap="swapSlots" hover-class="btn-pressed">⇅ 对调旧版 A / 新版 B</view>
+            </view>
+
+            <!-- 新版 B 槽位 -->
+            <view class="slot-card slot-b {{pickingSlot === 'B' ? 'slot-active' : ''}}" data-slot="B" bindtap="focusSlot">
+                <view class="slot-head">
+                    <view class="slot-tag slot-tag-add">新版 B · 目标</view>
+                    <text class="slot-legend">绿色 = 新增</text>
+                </view>
+                <view class="slot-body">
+                    <view class="slot-file" wx:if="{{fileB}}">
+                        <text class="slot-name">{{fileB.name}}</text>
+                        <text class="slot-meta">{{fileB.sizeText}}{{fileB.detail ? ' · ' + fileB.detail : ''}}{{cellB ? ' · 单元 ' + cellB : ''}}</text>
+                    </view>
+                    <text class="slot-empty" wx:else>点击下方文件列表选择，或从微信导入</text>
+                </view>
+                <view class="slot-ops">
+                    <text class="slot-btn" data-slot="B" catchtap="importForSlot">从微信导入</text>
+                    <text class="slot-btn slot-btn-clear" wx:if="{{fileB}}" data-slot="B" catchtap="clearSlot">清空</text>
+                </view>
+            </view>
+
+            <view
+                class="start-btn {{fileA && fileB ? '' : 'start-btn-disabled'}}"
+                bindtap="startCompare"
+                hover-class="btn-pressed"
+            >开始版本对比（XOR）</view>
+
+            <!-- 本机已有 GDS 快速选择列表 -->
+            <view class="local-sec">
+                <view class="local-head">
+                    <text class="local-title">本机已导入文件</text>
+                    <text class="local-hint">当前正在选：{{pickingSlot === 'A' ? '旧版 A' : '新版 B'}}</text>
+                </view>
+                <view class="local-empty" wx:if="{{localFiles.length === 0}}">
+                    <text class="local-empty-text">暂无已保存文件，请点击上方「从微信导入」分别导入两个版本</text>
+                </view>
+                <view
+                    class="local-row {{(fileA && fileA.id === item.id) ? 'local-row-a' : ''}} {{(fileB && fileB.id === item.id) ? 'local-row-b' : ''}}"
+                    wx:for="{{localFiles}}"
+                    wx:key="id"
+                    data-id="{{item.id}}"
+                    bindtap="pickLocalFile"
+                    hover-class="row-pressed"
+                >
+                    <view class="local-main">
+                        <text class="local-name">{{item.name}}</text>
+                        <text class="local-meta">{{item.sizeText}}{{item.detail ? ' · ' + item.detail : ''}}</text>
+                    </view>
+                    <view class="local-badges">
+                        <text class="local-badge local-badge-a" wx:if="{{fileA && fileA.id === item.id}}">旧版 A</text>
+                        <text class="local-badge local-badge-b" wx:if="{{fileB && fileB.id === item.id}}">新版 B</text>
+                    </view>
+                </view>
+            </view>
+        </view>
+    </scroll-view>
+
+    <!-- ========== 阶段 2：同步缩放 XOR 差异对比视图 ========== -->
+    <block wx:else>
+        <view class="topbar">
+            <view class="topbar-main">
+                <view class="ver-line">
+                    <view class="ver-dot ver-dot-del"></view>
+                    <text class="ver-name">{{fileA.name}}</text>
+                    <text class="ver-vs">vs</text>
+                    <view class="ver-dot ver-dot-add"></view>
+                    <text class="ver-name">{{fileB.name}}</text>
+                </view>
+                <view class="cell-scope-line">
+                    <text class="cell-tag cell-tag-a" data-side="A" bindtap="openCellDrawer">A:{{cellA || 'TOP'}} ▾</text>
+                    <text class="cell-tag cell-tag-b" data-side="B" bindtap="openCellDrawer">B:{{cellB || 'TOP'}} ▾</text>
+                    <text class="flag-tag flag-warn" wx:if="{{headerFlags.incomplete}}">不完整</text>
+                    <text class="flag-tag flag-warn" wx:if="{{headerFlags.depthExceeded}}">深度超限</text>
+                    <text class="flag-tag flag-warn" wx:if="{{headerFlags.refIncomplete}}">引用缺失</text>
+                    <text class="flag-tag flag-warn" wx:if="{{headerFlags.cellFallback}}" data-side="{{cellFallbackSide || 'B'}}" bindtap="openCellDrawer">自动替代</text>
+                    <text class="flag-tag flag-info" wx:if="{{headerFlags.sampled}}">已采样</text>
+                </view>
+                <text class="ver-sub">{{xorSupported ? '红=删除 · 绿=新增 · 灰=未变' : '红=旧版 A · 绿=新版 B（已降级叠加）'}}{{scanScopeText ? ' · ' + scanScopeText : ''}}{{scaleText ? ' · ' + scaleText : ''}}</text>
+            </view>
+            <view class="topbar-btn" bindtap="backToPick" hover-class="btn-pressed">换版本</view>
+        </view>
+
+        <!-- 视图模式切换栏 -->
+        <view class="mode-bar">
+            <view
+                class="mode-chip {{viewMode === 'xor' ? 'mode-chip-on' : ''}} {{!xorSupported ? 'mode-chip-disabled' : ''}}"
+                data-mode="xor"
+                bindtap="setViewMode"
+            >XOR 差异</view>
+            <view
+                class="mode-chip {{viewMode === 'diffOnly' ? 'mode-chip-on' : ''}} {{!xorSupported ? 'mode-chip-disabled' : ''}}"
+                data-mode="diffOnly"
+                bindtap="setViewMode"
+            >仅看差异</view>
+            <view
+                class="mode-chip {{viewMode === 'overlay' ? 'mode-chip-on' : ''}}"
+                data-mode="overlay"
+                bindtap="setViewMode"
+            >叠加</view>
+            <view
+                class="mode-chip {{viewMode === 'onlyA' ? 'mode-chip-on mode-chip-a' : ''}}"
+                data-mode="onlyA"
+                bindtap="setViewMode"
+            >旧版 A</view>
+            <view
+                class="mode-chip {{viewMode === 'onlyB' ? 'mode-chip-on mode-chip-b' : ''}}"
+                data-mode="onlyB"
+                bindtap="setViewMode"
+            >新版 B</view>
+        </view>
+
+        <!-- 交互对比画布舞台与工具栏容器（竖屏上下 / 横屏左右） -->
+        <view class="diff-body">
+        <view class="stage {{darkBg ? 'stage-dark' : ''}}">
+            <canvas
+                type="2d"
+                class="cv"
+                id="diffCanvas"
+                style="width: {{cvW}}px; height: {{cvH}}px;"
+                disable-scroll="true"
+                bindtouchstart="onTouchStart"
+                catchtouchmove="onTouchMove"
+                bindtouchend="onTouchEnd"
+                bindtouchcancel="onTouchEnd"
+            ></canvas>
+
+            <!-- 差异定位高亮框与编号标点 -->
+            <view class="diff-layer" wx:if="{{markersVisible && (markersView.length > 0 || focusView)}}">
+                <view
+                    class="diff-focus-box diff-focus-{{focusView.kind}}"
+                    wx:if="{{focusView}}"
+                    style="left: {{focusView.left}}px; top: {{focusView.top}}px; width: {{focusView.width}}px; height: {{focusView.height}}px;"
+                ></view>
+                <view
+                    class="diff-focus-tag diff-tag-{{focusView.kind}}"
+                    wx:if="{{focusView}}"
+                    style="left: {{focusView.tagX}}px; top: {{focusView.tagY}}px;"
+                >
+                    <text class="diff-focus-tag-text">{{focusView.label}}</text>
+                </view>
+                <view
+                    class="diff-pin diff-pin-{{item.kind}} {{item.active ? 'diff-pin-active' : ''}}"
+                    wx:for="{{markersView}}"
+                    wx:key="id"
+                    style="left: {{item.x}}px; top: {{item.y}}px;"
+                    data-idx="{{item.idx}}"
+                    catchtap="onTapMarker"
+                >
+                    <text class="diff-pin-num">{{item.num}}</text>
+                </view>
+            </view>
+
+            <!-- 画布初始化失败兜底面板 -->
+            <view class="canvas-err-box" wx:if="{{canvasError}}">
+                <text class="canvas-err-title">{{canvasError}}</text>
+                <view class="canvas-err-ops">
+                    <text class="scan-btn scan-btn-primary" bindtap="retryInitCanvas">重试渲染</text>
+                    <text class="scan-btn" bindtap="openDiffDrawer">查看差异列表</text>
+                    <text class="scan-btn" bindtap="backToPick">返回选择</text>
+                </view>
+            </view>
+
+            <!-- 顶部扫描进度条 / 差异巡检导航条 -->
+            <view class="scan-bar {{darkBg ? 'scan-bar-dark' : ''}}" wx:if="{{scanning}}">
+                <view class="scan-bar-main">
+                    <text class="scan-bar-text">{{scanProgress.stageText}} · {{scanProgress.percent}}%</text>
+                    <view class="scan-track">
+                        <view class="scan-fill" style="width: {{scanProgress.percent}}%;"></view>
+                    </view>
+                </view>
+                <text class="scan-btn scan-btn-stop" bindtap="cancelScan">停止</text>
+            </view>
+
+            <view class="scan-bar {{darkBg ? 'scan-bar-dark' : ''}}" wx:elif="{{activeDiff}}">
+                <view class="scan-bar-main">
+                    <view class="nav-title-row">
+                        <text class="diff-badge diff-badge-{{activeDiff.kind}}">{{activeDiff.kindLabel}}</text>
+                        <text class="nav-summary">{{activeDiff.layerLabel}} · {{activeDiff.summary}}</text>
+                    </view>
+                    <text class="nav-sub">第 {{activeDiff.orderText}} 处 · 坐标 ({{activeDiff.coordText}}) μm</text>
+                </view>
+                <view class="nav-ops">
+                    <text class="scan-btn" bindtap="prevDiff">‹</text>
+                    <text class="scan-btn" bindtap="nextDiff">›</text>
+                    <text class="scan-btn scan-btn-primary" bindtap="openDiffDrawer">列表</text>
+                </view>
+            </view>
+
+            <view class="same-pill {{diffSummary.partial ? 'same-pill-warn' : ''}} {{darkBg ? 'scan-bar-dark' : ''}}" wx:elif="{{diffSummary && diffSummary.total === 0 && !diffSummary.cancelled}}">
+                <text class="same-pill-text">{{diffSummary.statusText}}{{diffSummary.partialText ? ' · ' + diffSummary.partialText : ''}}</text>
+            </view>
+
+            <view class="stale-pill" wx:if="{{scanStale && !scanning && !layerDrawerOpen && !diffDrawerOpen && !cellDrawerOpen}}" bindtap="rescanAll">
+                <text class="stale-pill-text">图层范围已变 · 点此重新核对</text>
+            </view>
+
+            <!-- 左下角动态比例尺 -->
+            <view class="scalebar {{darkBg ? 'scalebar-dark' : ''}} {{unifiedLayers.length > 0 ? 'above-dock' : ''}}" wx:if="{{!layerDrawerOpen && !diffDrawerOpen && !cellDrawerOpen && scaleBar.width > 0}}">
+                <text class="scalebar-label">{{scaleBar.label}}</text>
+                <view class="scalebar-rule" style="width: {{scaleBar.width}}px;"></view>
+            </view>
+
+            <!-- 右下角快捷悬浮胶囊 -->
+            <view class="stage-fabs {{unifiedLayers.length > 0 ? 'above-dock' : ''}}" wx:if="{{!layerDrawerOpen && !diffDrawerOpen && !cellDrawerOpen}}">
+                <view
+                    class="fab-btn {{darkBg ? 'fab-btn-dark' : ''}} {{diffCounts.all > 0 ? 'fab-diff' : ''}}"
+                    catchtap="openDiffDrawer"
+                >
+                    <text class="fab-text">{{scanning ? '对比 ' + scanProgress.percent + '%' : (diffCounts.all > 0 ? '差异 ' + diffCounts.all : '0 差异')}}</text>
+                </view>
+                <view class="fab-btn {{darkBg ? 'fab-btn-dark' : ''}} {{manualRotated ? 'fab-rot-on' : ''}}" catchtap="toggleRotate">
+                    <text class="fab-text">{{isLandscape ? '⟳ 竖屏' : '⟳ 横屏'}}</text>
+                </view>
+                <view class="fab-btn {{darkBg ? 'fab-btn-dark' : ''}}" catchtap="toggleDarkBg">
+                    <text class="fab-text">{{darkBg ? '☀ 浅底' : '☾ 深底'}}</text>
+                </view>
+            </view>
+
+            <!-- 底部统一图层快捷条 -->
+            <view class="layer-dock {{darkBg ? 'layer-dock-dark' : ''}}" wx:if="{{!layerDrawerOpen && !diffDrawerOpen && unifiedLayers.length > 0}}">
+                <view class="dock-trigger" catchtap="openLayerDrawer">
+                    <text class="dock-title">图层 {{visibleLayerCount}}/{{unifiedLayers.length}} ▴</text>
+                </view>
+                <scroll-view class="dock-chips" scroll-x>
+                    <view class="dock-chips-inner">
+                        <view
+                            class="dock-chip {{item.visible ? '' : 'dock-chip-off'}}"
+                            wx:for="{{unifiedLayers}}"
+                            wx:key="key"
+                            data-key="{{item.key}}"
+                            catchtap="toggleUnifiedLayer"
+                        >
+                            <view class="dock-dot {{item.hasDiff ? 'dock-dot-diff' : ''}}" style="background: {{item.status === 'onlyA' ? '#ef4444' : item.status === 'onlyB' ? '#16a34a' : item.color}};"></view>
+                            <text class="dock-chip-text">{{item.label}}</text>
+                            <text class="dock-chip-tag dock-tag-del" wx:if="{{item.status === 'onlyA'}}">删</text>
+                            <text class="dock-chip-tag dock-tag-add" wx:elif="{{item.status === 'onlyB'}}">增</text>
+                        </view>
+                    </view>
+                </scroll-view>
+                <view class="dock-all" wx:if="{{hasHiddenLayers}}" catchtap="showAllLayers">全显</view>
+            </view>
+
+            <!-- 差异列表抽屉 -->
+            <view class="drawer {{darkBg ? 'drawer-dark' : ''}}" wx:if="{{diffDrawerOpen}}">
+                <view class="drawer-head">
+                    <text class="drawer-title">差异区域（{{diffCounts.all}}）</text>
+                    <view class="drawer-ops">
+                        <text class="drawer-act" bindtap="toggleMarkersVisible">{{markersVisible ? '隐藏标点' : '显示标点'}}</text>
+                        <text class="drawer-act" bindtap="rescanCurrentView">查当前视野</text>
+                        <text class="drawer-close" bindtap="closeDrawers">收起</text>
+                    </view>
+                </view>
+
+                <view class="drawer-summary" wx:if="{{diffSummary}}">
+                    <text class="drawer-summary-text">{{diffSummary.statusText}} · 耗时 {{diffSummary.elapsedText}}</text>
+                    <text class="drawer-warn" wx:if="{{diffSummary.partialText}}">{{diffSummary.partialText}}</text>
+                </view>
+
+                <view class="filter-row" wx:if="{{diffCounts.all > 0}}">
+                    <view class="fchip {{diffFilter === 'all' ? 'fchip-on' : ''}}" data-filter="all" bindtap="setDiffFilter">全部 {{diffCounts.all}}</view>
+                    <view class="fchip {{diffFilter === 'del' ? 'fchip-on' : ''}}" wx:if="{{diffCounts.del > 0}}" data-filter="del" bindtap="setDiffFilter">删除 {{diffCounts.del}}</view>
+                    <view class="fchip {{diffFilter === 'add' ? 'fchip-on' : ''}}" wx:if="{{diffCounts.add > 0}}" data-filter="add" bindtap="setDiffFilter">新增 {{diffCounts.add}}</view>
+                    <view class="fchip {{diffFilter === 'mod' ? 'fchip-on' : ''}}" wx:if="{{diffCounts.mod > 0}}" data-filter="mod" bindtap="setDiffFilter">修改 {{diffCounts.mod}}</view>
+                </view>
+
+                <scroll-view class="drawer-body" scroll-y style="height: {{drawerBodyH}}px;">
+                    <view class="drawer-empty" wx:if="{{filteredDiffs.length === 0}}">
+                        <text class="drawer-empty-text">{{scanning ? '正在扫描差异区域…' : '当前筛选下无差异区域'}}</text>
+                    </view>
+                    <view
+                        class="diff-row {{item.active ? 'diff-row-on' : ''}}"
+                        wx:for="{{filteredDiffs}}"
+                        wx:key="id"
+                        data-idx="{{item.idx}}"
+                        bindtap="onTapDiffRow"
+                        hover-class="row-pressed"
+                    >
+                        <text class="diff-badge diff-badge-{{item.kind}}">{{item.kindLabel}}</text>
+                        <view class="diff-row-main">
+                            <text class="diff-row-title">{{item.layerLabel}} · {{item.summary}}</text>
+                            <text class="diff-row-sub">#{{item.num}} · 中心 ({{item.coordText}}) μm</text>
+                        </view>
+                        <text class="diff-row-go">定位 ›</text>
+                    </view>
+                </scroll-view>
+                <view class="drawer-disclaimer">
+                    <text class="drawer-disclaimer-text">注：边界容差（默认 1 nm）仅用于轮廓覆盖判定，不等于最小可检缝宽/孔径（双侧各含容差）；轻量化 XOR 对比仅作流片前辅助核对，不能替代代工厂正式签核流程</text>
+                </view>
+            </view>
+
+            <!-- A / B 单元选择抽屉 -->
+            <view class="drawer {{darkBg ? 'drawer-dark' : ''}}" wx:if="{{cellDrawerOpen}}">
+                <view class="drawer-head">
+                    <text class="drawer-title">切换{{cellDrawerSide === 'A' ? '旧版 A' : '新版 B'}}单元（{{cellDrawerList.length}}）</text>
+                    <view class="drawer-ops">
+                        <text class="drawer-close" bindtap="closeDrawers">收起</text>
+                    </view>
+                </view>
+                <view class="drawer-summary" wx:if="{{cellFallbackText}}">
+                    <text class="drawer-warn">{{cellFallbackText}}；点选任意单元或点当前单元确认后按所选组合核对</text>
+                </view>
+                <scroll-view class="drawer-body" scroll-y style="height: {{drawerBodyH}}px;">
+                    <view
+                        class="layer-row"
+                        wx:for="{{cellDrawerList}}"
+                        wx:key="name"
+                        data-name="{{item.name}}"
+                        bindtap="pickDiffCell"
+                        hover-class="row-pressed"
+                    >
+                        <view class="layer-main">
+                            <view class="layer-title-row">
+                                <text class="layer-tag layer-tag-diff" wx:if="{{item.isTop}}">顶层</text>
+                                <text class="layer-label">{{item.name}}</text>
+                            </view>
+                            <text class="layer-sub">{{item.weight}} 图元</text>
+                        </view>
+                        <text
+                            class="layer-solo"
+                            wx:if="{{item.inBoth}}"
+                            data-name="{{item.name}}"
+                            data-sync="1"
+                            catchtap="pickDiffCell"
+                        >同步双方</text>
+                        <view class="dot {{item.active ? 'dot-on' : ''}}"></view>
+                    </view>
+                </scroll-view>
+            </view>
+
+            <!-- 统一图层管理抽屉 -->
+            <view class="drawer {{darkBg ? 'drawer-dark' : ''}}" wx:if="{{layerDrawerOpen}}">
+                <view class="drawer-head">
+                    <text class="drawer-title">对比图层（{{visibleLayerCount}}/{{unifiedLayers.length}}）</text>
+                    <view class="drawer-ops">
+                        <text class="drawer-act" wx:if="{{hasHiddenLayers}}" bindtap="showAllLayers">全显</text>
+                        <text class="drawer-close" bindtap="closeDrawers">收起</text>
+                    </view>
+                </view>
+                <scroll-view class="drawer-body" scroll-y style="height: {{drawerBodyH}}px;">
+                    <view
+                        class="layer-row"
+                        wx:for="{{unifiedLayers}}"
+                        wx:key="key"
+                        data-key="{{item.key}}"
+                        bindtap="toggleUnifiedLayer"
+                        hover-class="row-pressed"
+                    >
+                        <view class="layer-swatch" style="background: {{item.status === 'onlyA' ? '#ef4444' : item.status === 'onlyB' ? '#16a34a' : item.color}}; opacity: {{item.visible ? 1 : 0.2}};"></view>
+                        <view class="layer-main">
+                            <view class="layer-title-row">
+                                <text class="layer-label {{item.visible ? '' : 'layer-label-off'}}">{{item.label}}</text>
+                                <text class="layer-tag layer-tag-del" wx:if="{{item.status === 'onlyA'}}">仅旧版 A</text>
+                                <text class="layer-tag layer-tag-add" wx:elif="{{item.status === 'onlyB'}}">仅新版 B</text>
+                                <text class="layer-tag layer-tag-diff" wx:elif="{{item.hasDiff}}">有差异</text>
+                            </view>
+                            <text class="layer-sub">A: {{item.countA}} 图形 · B: {{item.countB}} 图形</text>
+                        </view>
+                        <text class="layer-solo" wx:if="{{unifiedLayers.length > 1}}" data-key="{{item.key}}" catchtap="soloUnifiedLayer">仅看</text>
+                        <view class="dot {{item.visible ? 'dot-on' : ''}}"></view>
+                    </view>
+                </scroll-view>
+            </view>
+        </view>
+
+        <!-- 底部操作栏 -->
+        <view class="toolbar">
+            <view class="tbtn" bindtap="handleFit" hover-class="btn-pressed">
+                <text class="tbtn-ico">⛶</text>
+                <text class="tbtn-lbl">全图</text>
+            </view>
+            <view class="tbtn" bindtap="handleZoomIn" hover-class="btn-pressed">
+                <text class="tbtn-ico">＋</text>
+                <text class="tbtn-lbl">放大</text>
+            </view>
+            <view class="tbtn" bindtap="handleZoomOut" hover-class="btn-pressed">
+                <text class="tbtn-ico">－</text>
+                <text class="tbtn-lbl">缩小</text>
+            </view>
+            <view class="tbtn {{diffDrawerOpen ? 'tbtn-on' : ''}}" bindtap="openDiffDrawer" hover-class="btn-pressed">
+                <text class="tbtn-ico">⇄</text>
+                <text class="tbtn-lbl">差异({{diffCounts.all}})</text>
+            </view>
+            <view class="tbtn {{layerDrawerOpen ? 'tbtn-on' : ''}}" bindtap="openLayerDrawer" hover-class="btn-pressed">
+                <text class="tbtn-ico">≡</text>
+                <text class="tbtn-lbl">图层</text>
+            </view>
+            <view class="tbtn" bindtap="rescanAll" hover-class="btn-pressed">
+                <text class="tbtn-ico">↻</text>
+                <text class="tbtn-lbl">全图核对</text>
+            </view>
+        </view>
+        </view>
+    </block>
+
+    <!-- 加载遮罩 -->
+    <view class="busy-mask" wx:if="{{busy}}">
+        <view class="busy-box">
+            <view class="spinner"></view>
+            <text class="busy-text">{{busyText}}</text>
+        </view>
+    </view>
+</view>

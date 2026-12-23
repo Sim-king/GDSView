@@ -1,0 +1,1019 @@
+<view class="viewer {{isLandscape ? 'is-landscape' : ''}} {{manualRotated ? 'is-manual-rot' : ''}}" style="{{shellStyle}}">
+    <view class="topbar">
+        <view class="topbar-main">
+            <view class="fname-row">
+                <text class="fname" bindtap="showFileInfo">{{name}}</text>
+                <view
+                    class="cell-pill {{isViewingSubCell ? 'cell-pill-sub' : ''}}"
+                    wx:if="{{allCells.length > 1}}"
+                    bindtap="handleSwitchCell"
+                    hover-class="cell-pill-pressed"
+                >
+                    <text class="cell-pill-text">{{activeCellLabel}} ▾</text>
+                </view>
+            </view>
+            <text class="fmeta" bindtap="showFileInfo">{{statsText}}</text>
+        </view>
+        <view class="hud">
+            <text class="hud-text">{{scaleText}}</text>
+            <view class="hud-tags" wx:if="{{incomplete || truncated || depthExceeded || refIncomplete}}">
+                <view class="hud-tag hud-tag-warn" wx:if="{{incomplete}}" bindtap="showIncompleteInfo">不完整</view>
+                <view class="hud-tag hud-tag-warn" wx:if="{{depthExceeded}}" bindtap="showDepthInfo">深度超限</view>
+                <view class="hud-tag hud-tag-warn" wx:if="{{refIncomplete}}" bindtap="showRefIncompleteInfo">引用缺失</view>
+                <view class="hud-tag" wx:if="{{truncated}}">已采样</view>
+            </view>
+        </view>
+    </view>
+
+    <view class="viewer-body">
+    <view class="stage {{darkBg ? 'stage-dark' : ''}}">
+        <canvas
+            wx:if="{{renderMode === 'canvas2d'}}"
+            type="2d"
+            class="cv"
+            id="gdsCanvas"
+            style="width: {{cvW}}px; height: {{cvH}}px;"
+            disable-scroll="true"
+            bindtouchstart="onTouchStart"
+            catchtouchmove="onTouchMove"
+            bindtouchend="onTouchEnd"
+            bindtouchcancel="onTouchEnd"
+        ></canvas>
+
+        <canvas
+            wx:elif="{{renderMode === 'canvas' && !panelOpen && !cellPanelOpen && !regionPanelOpen && !drcPanelOpen && !textEditor.open && !regionEditor.open && !shareSheet.open}}"
+            class="cv"
+            canvas-id="gdsCanvas"
+            id="gdsCanvas"
+            style="width: {{cvW}}px; height: {{cvH}}px;"
+            disable-scroll="true"
+            bindtouchstart="onTouchStart"
+            catchtouchmove="onTouchMove"
+            bindtouchend="onTouchEnd"
+            bindtouchcancel="onTouchEnd"
+        ></canvas>
+
+        <view
+            wx:elif="{{renderMode === 'image'}}"
+            class="draw-stage"
+            style="width: {{cvW}}px; height: {{cvH}}px; overflow: hidden;"
+            bindtouchstart="onTouchStart"
+            catchtouchmove="onTouchMove"
+            bindtouchend="onTouchEnd"
+            bindtouchcancel="onTouchEnd"
+        >
+            <image
+                class="draw-image"
+                src="{{svgSrc}}"
+                style="width: {{cvW}}px; height: {{cvH}}px; transform-origin: 0 0; transform: {{imgTransform}};"
+                mode="scaleToFill"
+            />
+        </view>
+
+        <!-- 文字标注锚点覆盖层（随缩放平移精准锁定版图坐标，点按可编辑/橡皮模式下点按即擦除） -->
+        <view class="annot-layer" wx:if="{{annotVisible && annotNotesView.length > 0 && !(renderMode === 'canvas' && (panelOpen || cellPanelOpen || textEditor.open))}}">
+            <view
+                class="annot-note"
+                wx:for="{{annotNotesView}}"
+                wx:key="id"
+                style="left: {{item.x}}px; top: {{item.y}}px;"
+                data-id="{{item.id}}"
+                catchtap="onTapAnnotNote"
+            >
+                <view class="annot-pin" style="background: {{item.color}};"></view>
+                <view class="annot-pill" style="border-color: {{item.color}};">
+                    <text class="annot-pill-text" style="color: {{item.color}};">{{item.text}}</text>
+                </view>
+            </view>
+        </view>
+
+        <!-- DRC 违规高亮与定位覆盖层（支持点击任意标记直接定位） -->
+        <view class="drc-layer" wx:if="{{drcVisible && (drcMarkersView.length > 0 || drcFocusView) && !(renderMode === 'canvas' && (panelOpen || cellPanelOpen || regionPanelOpen || drcPanelOpen || textEditor.open || regionEditor.open))}}">
+            <view
+                class="drc-focus-box drc-focus-{{drcFocusView.type}}"
+                wx:if="{{drcFocusView}}"
+                style="left: {{drcFocusView.left}}px; top: {{drcFocusView.top}}px; width: {{drcFocusView.width}}px; height: {{drcFocusView.height}}px;"
+            ></view>
+            <view
+                class="drc-focus-line drc-line-{{drcFocusView.type}}"
+                wx:if="{{drcFocusView && drcFocusView.hasLine}}"
+                style="left: {{drcFocusView.lx}}px; top: {{drcFocusView.ly}}px; width: {{drcFocusView.lLen}}px; transform: rotate({{drcFocusView.lDeg}}deg);"
+            ></view>
+            <view
+                class="drc-focus-tag drc-tag-{{drcFocusView.type}}"
+                wx:if="{{drcFocusView}}"
+                style="left: {{drcFocusView.tagX}}px; top: {{drcFocusView.tagY}}px;"
+            >
+                <text class="drc-focus-tag-text">{{drcFocusView.label}}</text>
+            </view>
+            <view
+                class="drc-pin drc-pin-{{item.type}} {{item.active ? 'drc-pin-active' : ''}}"
+                wx:for="{{drcMarkersView}}"
+                wx:key="id"
+                style="left: {{item.x}}px; top: {{item.y}}px;"
+                data-idx="{{item.idx}}"
+                catchtap="onTapDrcCanvasMarker"
+            >
+                <text class="drc-pin-num">{{item.num}}</text>
+            </view>
+        </view>
+
+        <!-- DRC 后台运行顶部实时进度条（抽屉收起时仍可看进度并可拖动版图） -->
+        <view class="drc-top-bar {{darkBg ? 'annot-bar-dark' : ''}}" wx:if="{{drcRunning && !drcPanelOpen && !(renderMode === 'canvas' && (panelOpen || cellPanelOpen || regionPanelOpen || textEditor.open || regionEditor.open))}}">
+            <view class="drc-top-main">
+                <view class="drc-top-row">
+                    <text class="drc-top-title">{{drcProgress.stageText}}</text>
+                    <text class="drc-top-pct">{{drcProgress.percent}}%</text>
+                </view>
+                <view class="drc-mini-track">
+                    <view class="drc-mini-fill" style="width: {{drcProgress.percent}}%;"></view>
+                </view>
+                <text class="drc-top-sub">已扫描 {{drcProgress.processedText}}/{{drcProgress.totalText}} · 发现 {{drcProgress.errorCount}} 处 · {{drcProgress.elapsedText}}</text>
+            </view>
+            <view class="drc-top-ops">
+                <text class="annot-btn annot-btn-on" bindtap="openDrcPanel">详情</text>
+                <text class="annot-btn annot-btn-danger" bindtap="cancelDrcCheck">停止</text>
+            </view>
+        </view>
+
+        <!-- DRC 违规逐条定位导航条（点击错误后一键切换上一条/下一条） -->
+        <view class="drc-top-bar {{darkBg ? 'annot-bar-dark' : ''}}" wx:elif="{{!drcRunning && drcVisible && drcActiveError && !drcPanelOpen && !annotMode && !regionMode && !rulerMode && !ruler.hasP1 && !(renderMode === 'canvas' && (panelOpen || cellPanelOpen || regionPanelOpen || textEditor.open || regionEditor.open))}}">
+            <view class="drc-top-main">
+                <view class="drc-top-row">
+                    <text class="drc-type-badge drc-badge-{{drcActiveError.type}}">{{drcActiveError.typeLabel}}</text>
+                    <text class="drc-top-title">{{drcActiveError.summary}}</text>
+                </view>
+                <text class="drc-top-sub">第 {{drcActiveError.orderText}} 条 · {{drcActiveError.layer}}</text>
+            </view>
+            <view class="drc-top-ops">
+                <text class="annot-btn" bindtap="prevDrcError">‹</text>
+                <text class="annot-btn" bindtap="nextDrcError">›</text>
+                <text class="annot-btn annot-btn-on" bindtap="openDrcListFromBar">列表</text>
+                <text class="annot-btn annot-btn-close" bindtap="toggleDrcVisible">隐藏</text>
+            </view>
+        </view>
+
+        <!-- 区域拉框选区虚线框 -->
+        <view class="region-box-layer" wx:if="{{regionBox.active}}">
+            <view
+                class="region-box"
+                style="left: {{regionBox.left}}px; top: {{regionBox.top}}px; width: {{regionBox.width}}px; height: {{regionBox.height}}px;"
+            >
+                <text class="region-box-size" wx:if="{{regionBox.sizeText}}">{{regionBox.sizeText}}</text>
+            </view>
+        </view>
+
+        <!-- 顶部区域拉框工具条 -->
+        <view class="region-bar {{darkBg ? 'annot-bar-dark' : ''}}" wx:if="{{regionMode && !(renderMode === 'canvas' && (panelOpen || cellPanelOpen || regionPanelOpen || textEditor.open || regionEditor.open))}}">
+            <view class="region-bar-main">
+                <block wx:if="{{lastBoxRegion}}">
+                    <text class="region-bar-title">已放大框选区（{{lastBoxRegion.sizeText}}）</text>
+                    <text class="region-bar-sub">可继续拉框微调，或记住此视窗下次一键聚焦</text>
+                </block>
+                <block wx:else>
+                    <text class="region-bar-title">区域显示模式</text>
+                    <text class="region-bar-sub">单指在版图上拉出一个框，松手即放大适配</text>
+                </block>
+            </view>
+            <view class="region-bar-ops">
+                <text
+                    class="annot-btn annot-btn-on"
+                    wx:if="{{lastBoxRegion && !lastBoxRegion.saved}}"
+                    bindtap="saveLastBoxRegion"
+                >★ 记住</text>
+                <text
+                    class="annot-btn"
+                    wx:elif="{{lastBoxRegion && lastBoxRegion.saved}}"
+                    bindtap="openRegionListFromBar"
+                >✓ 已记</text>
+                <text class="annot-btn" wx:if="{{regions.length > 0}}" bindtap="openRegionListFromBar">列表({{regions.length}})</text>
+                <text class="annot-btn annot-btn-close" bindtap="exitRegionMode">退出</text>
+            </view>
+        </view>
+
+        <!-- 顶部标注工具条（圈选 / 框选 / 箭头 / 手写 / 文字 / 橡皮 / 颜色 / 一键截图转发） -->
+        <view class="annot-bar {{darkBg ? 'annot-bar-dark' : ''}}" wx:if="{{annotMode && !(renderMode === 'canvas' && (panelOpen || cellPanelOpen || textEditor.open || shareSheet.open))}}">
+            <view class="annot-row annot-tools-row">
+                <view class="annot-tools">
+                    <text
+                        class="annot-btn {{annotTool === 'oval' ? 'annot-btn-on' : ''}}"
+                        data-tool="oval"
+                        bindtap="selectAnnotTool"
+                    >○ 圈选</text>
+                    <text
+                        class="annot-btn {{annotTool === 'rect' ? 'annot-btn-on' : ''}}"
+                        data-tool="rect"
+                        bindtap="selectAnnotTool"
+                    >□ 框选</text>
+                    <text
+                        class="annot-btn {{annotTool === 'arrow' ? 'annot-btn-on' : ''}}"
+                        data-tool="arrow"
+                        bindtap="selectAnnotTool"
+                    >↗ 箭头</text>
+                    <text
+                        class="annot-btn {{annotTool === 'pen' ? 'annot-btn-on' : ''}}"
+                        data-tool="pen"
+                        bindtap="selectAnnotTool"
+                    >✎ 手写</text>
+                    <text
+                        class="annot-btn {{annotTool === 'text' ? 'annot-btn-on' : ''}}"
+                        data-tool="text"
+                        bindtap="selectAnnotTool"
+                    >T 文字</text>
+                    <text
+                        class="annot-btn {{annotTool === 'eraser' ? 'annot-btn-on' : ''}}"
+                        data-tool="eraser"
+                        bindtap="selectAnnotTool"
+                    >⌫ 擦除</text>
+                </view>
+            </view>
+            <view class="annot-row annot-row-sub">
+                <view class="annot-colors">
+                    <view
+                        class="annot-swatch {{annotColor === item ? 'annot-swatch-on' : ''}}"
+                        wx:for="{{annotColors}}"
+                        wx:key="*this"
+                        style="background: {{item}};"
+                        data-color="{{item}}"
+                        bindtap="selectAnnotColor"
+                    ></view>
+                </view>
+                <view class="annot-ops">
+                    <text
+                        class="annot-btn {{canUndoAnnot ? '' : 'annot-btn-disabled'}}"
+                        bindtap="undoAnnot"
+                    >撤销</text>
+                    <text class="annot-btn" bindtap="toggleAnnotVisible">{{annotVisible ? '隐藏' : '显示'}}</text>
+                    <text class="annot-btn annot-btn-danger" wx:if="{{annotUnsaved}}" bindtap="retrySaveAnnots">重试</text>
+                    <text class="annot-btn annot-btn-danger" wx:if="{{annotCount > 0}}" bindtap="clearAnnots">清空</text>
+                    <text class="annot-btn annot-btn-share" bindtap="openShareSheet">↗ 转发</text>
+                    <text class="annot-btn annot-btn-close" bindtap="toggleAnnot">完成</text>
+                </view>
+            </view>
+        </view>
+
+        <!-- 文字标注输入弹窗 -->
+        <view class="text-modal-mask" wx:if="{{textEditor.open}}" catchtap="closeTextEditor">
+            <view class="text-modal {{darkBg ? 'text-modal-dark' : ''}}" catchtap="noop">
+                <view class="text-modal-head">
+                    <text class="text-modal-title">{{textEditor.id ? '编辑文字标注' : '添加文字标注'}}</text>
+                    <view class="annot-colors">
+                        <view
+                            class="annot-swatch {{textEditor.color === item ? 'annot-swatch-on' : ''}}"
+                            wx:for="{{annotColors}}"
+                            wx:key="*this"
+                            style="background: {{item}};"
+                            data-color="{{item}}"
+                            bindtap="selectEditorColor"
+                        ></view>
+                    </view>
+                </view>
+                <input
+                    class="text-modal-input"
+                    value="{{textEditor.value}}"
+                    focus="{{textEditor.open}}"
+                    maxlength="60"
+                    confirm-type="done"
+                    placeholder="输入备注，如：检查 250nm 耦合间隙…"
+                    placeholder-class="panel-search-ph"
+                    bindinput="onTextEditorInput"
+                    bindconfirm="confirmTextEditor"
+                />
+                <view class="text-modal-ops">
+                    <text class="text-modal-btn text-modal-del" wx:if="{{textEditor.id}}" bindtap="deleteEditingNote">删除</text>
+                    <view class="text-modal-right">
+                        <text class="text-modal-btn" bindtap="closeTextEditor">取消</text>
+                        <text class="text-modal-btn text-modal-ok" bindtap="confirmTextEditor">保存</text>
+                    </view>
+                </view>
+            </view>
+        </view>
+
+        <!-- 尺子测量覆盖层（纯视图层，不阻塞手势且兼容 Canvas 2D / 旧 Canvas / SVG） -->
+        <view class="ruler-layer" wx:if="{{ruler.hasP1 && !(renderMode === 'canvas' && (panelOpen || cellPanelOpen))}}">
+            <view
+                class="ruler-guide-h"
+                wx:if="{{ruler.showGuides}}"
+                style="left: {{ruler.gx}}px; top: {{ruler.y1}}px; width: {{ruler.gw}}px;"
+            ></view>
+            <view
+                class="ruler-guide-v"
+                wx:if="{{ruler.showGuides}}"
+                style="left: {{ruler.x2}}px; top: {{ruler.gy}}px; height: {{ruler.gh}}px;"
+            ></view>
+            <view
+                class="ruler-line"
+                wx:if="{{ruler.hasP2 && ruler.len > 0.5}}"
+                style="left: {{ruler.x1}}px; top: {{ruler.y1}}px; width: {{ruler.len}}px; transform: rotate({{ruler.deg}}deg);"
+            ></view>
+            <view
+                class="ruler-pt {{ruler.snap1 ? 'ruler-pt-snap' : ''}}"
+                style="left: {{ruler.x1}}px; top: {{ruler.y1}}px;"
+            >
+                <view class="ruler-cross-h"></view>
+                <view class="ruler-cross-v"></view>
+                <text class="ruler-tag">A</text>
+            </view>
+            <view
+                class="ruler-pt {{ruler.snap2 ? 'ruler-pt-snap' : ''}}"
+                wx:if="{{ruler.hasP2}}"
+                style="left: {{ruler.x2}}px; top: {{ruler.y2}}px;"
+            >
+                <view class="ruler-cross-h"></view>
+                <view class="ruler-cross-v"></view>
+                <text class="ruler-tag">B</text>
+            </view>
+            <view
+                class="ruler-badge"
+                wx:if="{{ruler.hasP2}}"
+                style="left: {{ruler.mx}}px; top: {{ruler.my}}px;"
+            >
+                <text class="ruler-badge-text">{{ruler.distDisplay}}</text>
+            </view>
+        </view>
+
+        <!-- 顶部尺子读数与提示条 -->
+        <view class="ruler-bar" wx:if="{{!annotMode && !regionMode && (rulerMode || ruler.hasP1) && !(renderMode === 'canvas' && (panelOpen || cellPanelOpen || regionPanelOpen || textEditor.open || regionEditor.open))}}">
+            <view
+                class="ruler-bar-main"
+                bindtap="copyRuler"
+                hover-class="{{ruler.hasP2 ? 'ruler-main-pressed' : ''}}"
+            >
+                <block wx:if="{{ruler.hasP2}}">
+                    <view class="ruler-val-row">
+                        <text class="ruler-val">{{ruler.distDisplay}}</text>
+                        <text class="ruler-approx-pill" wx:if="{{ruler.approx}}">近似值</text>
+                        <text class="ruler-approx-pill" wx:if="{{ruler.partialView}}">部分展开</text>
+                        <text class="ruler-copy-hint">复制摘要</text>
+                    </view>
+                    <text class="ruler-sub">Δx {{ruler.dxText}} · Δy {{ruler.dyText}}{{ruler.layerHint ? ' · ' + ruler.layerHint : ''}}</text>
+                </block>
+                <block wx:elif="{{ruler.hasP1}}">
+                    <text class="ruler-hint">{{rulerOrtho ? '起点 A 已定，点目标边自动求垂直距离' : '起点 A 已定，点击放置终点 B（可拖动端点）'}}</text>
+                </block>
+                <block wx:else>
+                    <text class="ruler-hint">{{rulerOrtho ? '点击一条边放起点 A，再点对边测垂直距离' : '点击版图放置起点 A（自由测距）'}}</text>
+                </block>
+            </view>
+            <view class="ruler-bar-ops">
+                <text class="ruler-snap-pill" wx:if="{{ruler.snapLabel}}">{{ruler.snapLabel}}</text>
+                <text
+                    class="ruler-btn {{rulerOrtho ? 'ruler-btn-ortho' : ''}}"
+                    bindtap="toggleRulerOrtho"
+                >{{rulerOrtho ? '⊥ 垂直' : '自由'}}</text>
+                <text class="ruler-btn" wx:if="{{ruler.hasP1}}" bindtap="clearRuler">清除</text>
+                <text class="ruler-btn ruler-btn-close" wx:if="{{rulerMode}}" bindtap="toggleRuler">退出</text>
+            </view>
+        </view>
+
+        <!-- 右上角全局缩略导航地图（支持点按/拖拽快速定位，可一键折叠避免遮挡） -->
+        <block wx:if="{{minimap.ready && !(renderMode === 'canvas' && (panelOpen || cellPanelOpen || regionPanelOpen || drcPanelOpen || textEditor.open || regionEditor.open))}}">
+            <view
+                class="minimap {{darkBg ? 'minimap-dark' : ''}} {{annotMode ? 'minimap-offset-lg' : (regionMode || rulerMode || ruler.hasP1 || (drcRunning && !drcPanelOpen) || (!drcRunning && drcVisible && drcActiveError && !drcPanelOpen)) ? 'minimap-offset-sm' : ''}}"
+                wx:if="{{minimapOpen}}"
+            >
+                <view
+                    id="minimapBox"
+                    class="minimap-box"
+                    style="width: {{minimap.w}}px; height: {{minimap.h}}px;"
+                    catchtouchstart="onMinimapTouchStart"
+                    catchtouchmove="onMinimapTouchMove"
+                    catchtouchend="onMinimapTouchEnd"
+                    catchtouchcancel="onMinimapTouchEnd"
+                >
+                    <image
+                        wx:if="{{minimap.src}}"
+                        class="minimap-img"
+                        src="{{minimap.src}}"
+                        style="width: {{minimap.w}}px; height: {{minimap.h}}px;"
+                        mode="scaleToFill"
+                    />
+                    <view
+                        class="minimap-vp {{minimap.isPoint ? 'minimap-vp-point' : ''}}"
+                        style="left: {{minimap.vpLeft}}px; top: {{minimap.vpTop}}px; width: {{minimap.vpW}}px; height: {{minimap.vpH}}px;"
+                    ></view>
+                </view>
+                <view class="minimap-foot">
+                    <text class="minimap-zoom">{{minimap.zoomText}}</text>
+                    <text class="minimap-fold" catchtap="toggleMinimap">收起</text>
+                </view>
+            </view>
+            <view
+                class="minimap-pill {{darkBg ? 'theme-btn-dark' : ''}} {{annotMode ? 'minimap-offset-lg' : (regionMode || rulerMode || ruler.hasP1 || (drcRunning && !drcPanelOpen) || (!drcRunning && drcVisible && drcActiveError && !drcPanelOpen)) ? 'minimap-offset-sm' : ''}}"
+                wx:else
+                catchtap="toggleMinimap"
+                hover-class="theme-btn-pressed"
+            >
+                <text class="theme-btn-text">⌖ 导航 {{minimap.zoomText}}</text>
+            </view>
+        </block>
+
+        <!-- 左下角动态比例尺 -->
+        <view class="scalebar {{darkBg ? 'scalebar-dark' : ''}} {{layers.length > 0 && renderMode !== 'canvas' ? 'above-dock' : ''}}" wx:if="{{!panelOpen && !cellPanelOpen && !regionPanelOpen && !drcPanelOpen && scaleBar.width > 0}}">
+            <text class="scalebar-label">{{scaleBar.label}}</text>
+            <view class="scalebar-rule" style="width: {{scaleBar.width}}px;"></view>
+        </view>
+
+        <!-- 右下角快捷悬浮胶囊：DRC 检查 + 区域视窗 + 画布底色 -->
+        <view class="stage-fabs {{layers.length > 0 && renderMode !== 'canvas' ? 'above-dock' : ''}}" wx:if="{{!panelOpen && !cellPanelOpen && !regionPanelOpen && !drcPanelOpen}}">
+            <view
+                class="theme-btn region-fab {{darkBg ? 'theme-btn-dark' : ''}} {{drcRunning ? 'drc-fab-run' : (drcErrorsCount > 0 ? 'drc-fab-err' : (drcSummary && drcSummary.isPass ? 'drc-fab-pass' : (drcSummary ? 'drc-fab-warn' : '')))}}"
+                catchtap="openDrcPanel"
+                hover-class="theme-btn-pressed"
+            >
+                <text class="theme-btn-text">{{drcRunning ? '⏳ ' + drcProgress.percent + '%' : (drcErrorsCount > 0 ? '⚠ DRC ' + drcErrorsCount : (drcSummary && drcSummary.isPass ? '✓ DRC' : (drcSummary ? '! DRC' : 'DRC')))}}</text>
+            </view>
+            <view
+                class="theme-btn region-fab {{darkBg ? 'theme-btn-dark' : ''}} {{regionMode || activeRegionId ? 'region-fab-on' : ''}}"
+                catchtap="openRegionEntry"
+                hover-class="theme-btn-pressed"
+            >
+                <text class="theme-btn-text">⊞ 区域{{regions.length > 0 ? ' ' + regions.length : ''}}</text>
+            </view>
+            <view
+                class="theme-btn {{darkBg ? 'theme-btn-dark' : ''}} {{manualRotated ? 'rot-fab-on' : ''}}"
+                catchtap="toggleRotate"
+                hover-class="theme-btn-pressed"
+            >
+                <text class="theme-btn-text">{{isLandscape ? '⟳ 竖屏' : '⟳ 横屏'}}</text>
+            </view>
+            <view
+                class="theme-btn {{darkBg ? 'theme-btn-dark' : ''}}"
+                catchtap="toggleDarkBg"
+                hover-class="theme-btn-pressed"
+            >
+                <text class="theme-btn-text">{{darkBg ? '☀ 浅底' : '☾ 深底'}}</text>
+            </view>
+        </view>
+
+        <!-- 悬浮已存区域视窗面板（点一下直接聚焦，支持拉框新增/存当前视窗/改名/删除） -->
+        <view class="panel {{darkBg ? 'panel-dark' : ''}}" wx:if="{{regionPanelOpen}}">
+            <view class="panel-head">
+                <text class="panel-title">区域视窗</text>
+                <text class="panel-tip">共 {{regions.length}} 个</text>
+                <view class="panel-head-ops">
+                    <text class="panel-action" bindtap="startRegionBox">+ 拉框</text>
+                    <text class="panel-action" bindtap="saveCurrentViewAsRegion">存当前</text>
+                    <text class="panel-close" bindtap="closeRegionPanel">收起</text>
+                </view>
+            </view>
+            <scroll-view class="panel-body" scroll-y style="height: {{regionPanelBodyH}}px;">
+                <view
+                    class="layer-row"
+                    wx:for="{{regions}}"
+                    wx:key="id"
+                    data-id="{{item.id}}"
+                    bindtap="focusSavedRegion"
+                    hover-class="layer-row-pressed"
+                >
+                    <view class="region-row-main">
+                        <text class="layer-label {{item.active ? 'cell-row-active' : 'layer-on'}}">{{item.name}}</text>
+                        <text class="region-row-size">{{item.sizeText}}</text>
+                    </view>
+                    <text class="layer-solo" data-id="{{item.id}}" catchtap="renameRegion">改名</text>
+                    <text class="layer-solo region-del-btn" data-id="{{item.id}}" catchtap="deleteRegion">删除</text>
+                </view>
+            </scroll-view>
+        </view>
+
+        <!-- 区域命名弹窗 -->
+        <view class="text-modal-mask" wx:if="{{regionEditor.open}}" catchtap="closeRegionEditor">
+            <view class="text-modal {{darkBg ? 'text-modal-dark' : ''}}" catchtap="noop">
+                <view class="text-modal-head">
+                    <text class="text-modal-title">{{regionEditor.id ? '重命名区域' : '记住此区域视窗'}}</text>
+                </view>
+                <input
+                    class="text-modal-input"
+                    value="{{regionEditor.value}}"
+                    focus="{{regionEditor.open}}"
+                    maxlength="24"
+                    confirm-type="done"
+                    placeholder="输入区域名称，如：耦合区、光栅口…"
+                    placeholder-class="panel-search-ph"
+                    bindinput="onRegionEditorInput"
+                    bindconfirm="confirmRegionEditor"
+                />
+                <view class="text-modal-ops">
+                    <view class="text-modal-right">
+                        <text class="text-modal-btn" bindtap="closeRegionEditor">取消</text>
+                        <text class="text-modal-btn text-modal-ok" bindtap="confirmRegionEditor">保存</text>
+                    </view>
+                </view>
+            </view>
+        </view>
+
+        <!-- 悬浮单元选择器（支持顶层/子单元层级树、全量平铺与搜索） -->
+        <view class="panel {{darkBg ? 'panel-dark' : ''}}" wx:if="{{cellPanelOpen}}">
+            <view class="panel-head">
+                <text class="panel-title">单元选择</text>
+                <text class="panel-tip">共 {{allCells.length}} 个</text>
+                <view class="panel-head-ops">
+                    <text class="panel-action" wx:if="{{isViewingSubCell}}" bindtap="backToPrimaryTopCell">回顶层</text>
+                    <text class="panel-close" bindtap="closeCellPanel">收起</text>
+                </view>
+            </view>
+            <view class="cell-mode-bar" wx:if="{{hasSubCells && !cellQuery}}">
+                <view
+                    class="cell-mode-tab {{cellViewMode === 'tree' ? 'cell-mode-tab-on' : ''}}"
+                    data-mode="tree"
+                    bindtap="setCellViewMode"
+                >层级树</view>
+                <view
+                    class="cell-mode-tab {{cellViewMode === 'all' ? 'cell-mode-tab-on' : ''}}"
+                    data-mode="all"
+                    bindtap="setCellViewMode"
+                >全部单元 ({{allCells.length}})</view>
+            </view>
+            <view class="panel-search" wx:if="{{allCells.length > 4}}">
+                <input
+                    class="panel-search-input"
+                    value="{{cellQuery}}"
+                    placeholder="搜索单元名称…"
+                    placeholder-class="panel-search-ph"
+                    bindinput="onCellSearchInput"
+                />
+                <text class="panel-search-clear" wx:if="{{cellQuery}}" bindtap="clearCellSearch">清除</text>
+            </view>
+            <scroll-view class="panel-body" scroll-y style="height: {{cellPanelBodyH}}px;">
+                <view
+                    class="layer-row cell-tree-row"
+                    wx:for="{{filteredCells}}"
+                    wx:key="key"
+                    data-name="{{item.name}}"
+                    bindtap="pickTopCell"
+                    hover-class="layer-row-pressed"
+                >
+                    <view class="cell-tree-main" style="padding-left: {{item.indentPx}}px;">
+                        <text class="cell-tree-branch" wx:if="{{item.depth > 0}}">└</text>
+                        <text class="cell-top-badge" wx:if="{{item.isTop}}">顶层</text>
+                        <text class="layer-label {{item.active ? 'cell-row-active' : 'layer-on'}}">{{item.name}}</text>
+                    </view>
+                    <text class="cell-tree-meta" wx:if="{{item.metaText}}">{{item.metaText}}</text>
+                    <text class="layer-count">{{item.weightText}}</text>
+                    <view class="dot {{item.active ? 'dot-on' : ''}}"></view>
+                </view>
+                <view
+                    class="layer-row"
+                    wx:if="{{!cellQuery && topCells.length > 1}}"
+                    data-name="__ALL__"
+                    bindtap="pickTopCell"
+                    hover-class="layer-row-pressed"
+                >
+                    <text class="layer-label {{activeCell === '__ALL__' ? 'cell-row-active' : 'layer-on'}}">全部顶层叠画</text>
+                    <text class="layer-count">{{topCells.length}} 顶层</text>
+                    <view class="dot {{activeCell === '__ALL__' ? 'dot-on' : ''}}"></view>
+                </view>
+                <view class="cell-empty" wx:if="{{filteredCells.length === 0 && cellQuery}}">
+                    <text class="cell-empty-text">未找到匹配的单元</text>
+                </view>
+            </scroll-view>
+            <view class="cell-panel-foot" wx:if="{{hasSubCells}}">
+                <text class="cell-panel-foot-text">{{isViewingSubCell ? '当前显示子单元局部坐标 · ' : ''}}层级树展开前 8 层，更深单元可在「全部单元」或搜索中直达</text>
+            </view>
+        </view>
+
+        <!-- 离屏高清截图导出画布（仅在打开截图转发弹窗时挂载，平时零显存占用） -->
+        <canvas
+            wx:if="{{shareSheet.open}}"
+            type="2d"
+            id="exportCanvas"
+            class="export-canvas"
+            style="width: {{cvW}}px; height: {{cvH}}px;"
+        ></canvas>
+
+        <!-- 截图标注与一键转发弹窗 -->
+        <view class="text-modal-mask share-modal-mask" wx:if="{{shareSheet.open}}" catchtap="closeShareSheet">
+            <view class="share-modal {{darkBg ? 'share-modal-dark' : ''}}" catchtap="noop">
+                <view class="share-modal-head">
+                    <view class="share-head-left">
+                        <text class="text-modal-title">截图标注与转发</text>
+                        <text class="share-state-pill {{shareSheet.errorText ? 'share-state-err' : (shareSheet.rendering ? 'share-state-busy' : 'share-state-ok')}}">{{shareSheet.errorText ? '生成失败' : (shareSheet.rendering ? '生成中…' : '可转发')}}</text>
+                    </view>
+                    <text class="panel-close" bindtap="closeShareSheet">关闭</text>
+                </view>
+                <view class="share-preview-box" bindtap="previewSnapshotImage">
+                    <image
+                        wx:if="{{shareSheet.imagePath && !shareSheet.rendering}}"
+                        class="share-preview-img"
+                        src="{{shareSheet.imagePath}}"
+                        mode="aspectFit"
+                    />
+                    <view class="share-preview-loading" wx:if="{{shareSheet.rendering}}">
+                        <text class="share-preview-tip">正在生成高清截图…</text>
+                    </view>
+                    <view class="share-preview-loading" wx:elif="{{shareSheet.errorText}}">
+                        <text class="share-preview-err">{{shareSheet.errorText}}</text>
+                        <text class="annot-btn annot-btn-on share-retry-btn" catchtap="generateShareSnapshot">重新生成</text>
+                    </view>
+                    <text class="share-zoom-hint" wx:if="{{shareSheet.imagePath && !shareSheet.rendering && !shareSheet.errorText}}">点图查看大图</text>
+                </view>
+                <text class="share-cov-warn" wx:if="{{shareSheet.coverageWarn}}">{{shareSheet.coverageWarn}}</text>
+                <view class="share-opts">
+                    <view
+                        class="share-opt-chip {{shareSheet.watermark ? 'share-opt-on' : ''}}"
+                        bindtap="toggleShareWatermark"
+                    >{{shareSheet.watermark ? '✓ ' : ''}}工程水印（比例尺 + 中心坐标）</view>
+                    <view
+                        class="share-opt-chip {{shareSheet.includeOverlay ? 'share-opt-on' : ''}}"
+                        wx:if="{{shareSheet.hasExtraOverlay}}"
+                        bindtap="toggleShareOverlay"
+                    >{{shareSheet.includeOverlay ? '✓ ' : ''}}含测距 / DRC</view>
+                </view>
+                <view class="share-actions">
+                    <view class="drc-btn drc-btn-ghost share-act-btn {{(shareSheet.rendering || !shareSheet.imagePath || shareSheet.errorText) ? 'share-act-disabled' : ''}}" bindtap="saveSnapshotToAlbum">保存到相册</view>
+                    <view class="drc-btn drc-btn-primary share-act-btn {{(shareSheet.rendering || !shareSheet.imagePath || shareSheet.errorText) ? 'share-act-disabled' : ''}}" bindtap="shareSnapshotToWechat">转发微信好友 / 群</view>
+                </view>
+            </view>
+        </view>
+
+        <!-- 底部常驻可收起图层栏（收起态：快捷切换单层色块 + 上滑/点按展开） -->
+        <view
+            class="layer-dock {{darkBg ? 'layer-dock-dark' : ''}}"
+            wx:if="{{!panelOpen && !cellPanelOpen && !regionPanelOpen && !drcPanelOpen && layers.length > 0 && renderMode !== 'canvas'}}"
+            bindtouchstart="onLayerBarTouchStart"
+            bindtouchend="onLayerBarTouchEnd"
+        >
+            <view class="layer-dock-trigger" catchtap="togglePanel" hover-class="layer-dock-pressed">
+                <text class="layer-dock-title">图层 {{visibleLayerCount}}/{{layers.length}}</text>
+                <text class="layer-dock-arrow">▴</text>
+            </view>
+            <scroll-view class="layer-dock-chips" scroll-x>
+                <view class="layer-dock-chips-inner">
+                    <view
+                        class="layer-chip {{item.visible ? '' : 'layer-chip-off'}} {{item.solo ? 'layer-chip-solo' : ''}}"
+                        wx:for="{{layers}}"
+                        wx:key="index"
+                        data-index="{{item.index}}"
+                        catchtap="toggleLayer"
+                    >
+                        <view class="layer-chip-dot" style="background: {{item.color}}; opacity: {{item.visible ? 1 : 0.25}};"></view>
+                        <text class="layer-chip-text">{{item.label}}</text>
+                    </view>
+                </view>
+            </scroll-view>
+            <view class="layer-dock-all" wx:if="{{hasHiddenLayers}}" catchtap="showAllLayers">全显</view>
+        </view>
+
+        <!-- 底部轻量化 DRC 检查抽屉（规则配置 / 实时异步进度条 / 错误列表与点击定位） -->
+        <view class="panel layer-drawer drc-drawer {{darkBg ? 'panel-dark' : ''}}" wx:if="{{drcPanelOpen}}">
+            <view class="drawer-grab-wrap" bindtap="closeDrcPanel">
+                <view class="drawer-grab"></view>
+            </view>
+            <view class="panel-head drawer-head">
+                <text class="panel-title">轻量化 DRC</text>
+                <view class="drc-tabs" wx:if="{{!drcRunning}}">
+                    <view class="drc-tab {{drcTab === 'config' ? 'drc-tab-on' : ''}}" data-tab="config" bindtap="switchDrcTab">规则</view>
+                    <view class="drc-tab {{drcTab === 'results' ? 'drc-tab-on' : ''}}" data-tab="results" bindtap="switchDrcTab">结果{{drcErrorsCount > 0 ? '(' + drcErrorsCount + ')' : ''}}</view>
+                </view>
+                <view class="panel-head-ops">
+                    <text class="panel-close" bindtap="closeDrcPanel">收起 ▾</text>
+                </view>
+            </view>
+
+            <!-- 异步分帧运行进度面板 -->
+            <view class="drc-progress-pane" wx:if="{{drcRunning}}">
+                <view class="drc-prog-head">
+                    <text class="drc-prog-stage">{{drcProgress.stageText}}</text>
+                    <text class="drc-prog-pct">{{drcProgress.percent}}%</text>
+                </view>
+                <view class="drc-prog-track">
+                    <view class="drc-prog-fill" style="width: {{drcProgress.percent}}%;"></view>
+                </view>
+                <view class="drc-prog-stats">
+                    <text class="drc-prog-stat">已扫描 {{drcProgress.processedText}} / {{drcProgress.totalText}} 图元</text>
+                    <text class="drc-prog-stat">已发现 {{drcProgress.errorCount}} 处 · {{drcProgress.elapsedText}}</text>
+                </view>
+                <text class="drc-prog-hint">检查进行中，可点击「后台运行」继续浏览版图</text>
+                <view class="drc-prog-ops">
+                    <view class="drc-btn drc-btn-ghost" bindtap="backgroundDrcCheck">后台运行</view>
+                    <view class="drc-btn drc-btn-danger" bindtap="cancelDrcCheck">停止检查</view>
+                </view>
+            </view>
+
+            <!-- 规则配置面板 -->
+            <block wx:elif="{{drcTab === 'config'}}">
+                <scroll-view class="drc-config-body" scroll-y style="max-height: {{drcBodyH}}px;">
+                    <view class="drc-section">
+                        <view class="drc-sec-head">
+                            <text class="drc-sec-label">检查范围</text>
+                            <view class="drc-seg">
+                                <view class="drc-seg-item {{drcConfig.scope === 'viewport' ? 'drc-seg-on' : ''}}" data-scope="viewport" bindtap="setDrcScope">当前视野</view>
+                                <view class="drc-seg-item {{drcConfig.scope === 'all' ? 'drc-seg-on' : ''}}" data-scope="all" bindtap="setDrcScope">全版图</view>
+                            </view>
+                        </view>
+                        <text class="drc-hint" wx:if="{{drcLargeHint}}">当前版图图形较多，建议先查「当前视野」更快出结果；查「全版图」时可切到后台等待。</text>
+                    </view>
+
+                    <view class="drc-section">
+                        <view class="drc-sec-head">
+                            <text class="drc-sec-label">工艺预设</text>
+                            <view class="drc-presets">
+                                <view
+                                    class="drc-preset-chip"
+                                    wx:for="{{drcPresets}}"
+                                    wx:key="id"
+                                    data-id="{{item.id}}"
+                                    bindtap="applyDrcPreset"
+                                >{{item.label}}</view>
+                            </view>
+                        </view>
+                    </view>
+
+                    <view class="drc-section">
+                        <text class="drc-sec-label">目标图层（线宽 / 间距 / 尖角 / 断点）</text>
+                        <scroll-view class="drc-layer-scroll" scroll-x>
+                            <view class="drc-layer-scroll-inner">
+                                <view
+                                    class="drc-lchip {{drcConfig.targetLayerIndex === -1 ? 'drc-lchip-on' : ''}}"
+                                    data-index="-1"
+                                    bindtap="selectDrcTargetLayer"
+                                >全部可见层</view>
+                                <view
+                                    class="drc-lchip {{drcConfig.targetLayerIndex === item.index ? 'drc-lchip-on' : ''}}"
+                                    wx:for="{{layers}}"
+                                    wx:key="index"
+                                    data-index="{{item.index}}"
+                                    bindtap="selectDrcTargetLayer"
+                                >
+                                    <view class="layer-chip-dot" style="background: {{item.color}};"></view>
+                                    <text class="drc-lchip-text">{{item.label}}</text>
+                                </view>
+                            </view>
+                        </scroll-view>
+                    </view>
+
+                    <view class="drc-rules">
+                        <view class="drc-rule-row">
+                            <view class="drc-rule-toggle" data-key="enableWidth" bindtap="toggleDrcRule">
+                                <view class="drc-chk {{drcConfig.enableWidth ? 'drc-chk-on' : ''}}">{{drcConfig.enableWidth ? '✓' : ''}}</view>
+                                <view class="drc-rule-title-col">
+                                    <text class="drc-rule-name">最小线宽</text>
+                                    <text class="drc-field-err" wx:if="{{drcInputErrors.minWidthUm}}">{{drcInputErrors.minWidthUm}}</text>
+                                </view>
+                            </view>
+                            <view class="drc-rule-input-wrap {{drcConfig.enableWidth ? '' : 'drc-input-disabled'}} {{drcInputErrors.minWidthUm ? 'drc-input-err' : ''}}">
+                                <input
+                                    class="drc-input"
+                                    type="digit"
+                                    value="{{drcConfig.minWidthStr}}"
+                                    disabled="{{!drcConfig.enableWidth}}"
+                                    data-field="minWidthUm"
+                                    bindinput="onDrcInput"
+                                />
+                                <text class="drc-unit">μm</text>
+                            </view>
+                        </view>
+
+                        <view class="drc-rule-row">
+                            <view class="drc-rule-toggle" data-key="enableSpace" bindtap="toggleDrcRule">
+                                <view class="drc-chk {{drcConfig.enableSpace ? 'drc-chk-on' : ''}}">{{drcConfig.enableSpace ? '✓' : ''}}</view>
+                                <view class="drc-rule-title-col">
+                                    <text class="drc-rule-name">最小间距（含凹槽）</text>
+                                    <text class="drc-field-err" wx:if="{{drcInputErrors.minSpaceUm}}">{{drcInputErrors.minSpaceUm}}</text>
+                                </view>
+                            </view>
+                            <view class="drc-rule-input-wrap {{drcConfig.enableSpace ? '' : 'drc-input-disabled'}} {{drcInputErrors.minSpaceUm ? 'drc-input-err' : ''}}">
+                                <input
+                                    class="drc-input"
+                                    type="digit"
+                                    value="{{drcConfig.minSpaceStr}}"
+                                    disabled="{{!drcConfig.enableSpace}}"
+                                    data-field="minSpaceUm"
+                                    bindinput="onDrcInput"
+                                />
+                                <text class="drc-unit">μm</text>
+                            </view>
+                        </view>
+
+                        <view class="drc-rule-row">
+                            <view class="drc-rule-toggle" data-key="enableAngle" bindtap="toggleDrcRule">
+                                <view class="drc-chk {{drcConfig.enableAngle ? 'drc-chk-on' : ''}}">{{drcConfig.enableAngle ? '✓' : ''}}</view>
+                                <view class="drc-rule-title-col">
+                                    <text class="drc-rule-name">尖角检查</text>
+                                    <text class="drc-field-err" wx:if="{{drcInputErrors.minAngleDeg}}">{{drcInputErrors.minAngleDeg}}</text>
+                                </view>
+                            </view>
+                            <view class="drc-rule-input-wrap {{drcConfig.enableAngle ? '' : 'drc-input-disabled'}} {{drcInputErrors.minAngleDeg ? 'drc-input-err' : ''}}">
+                                <input
+                                    class="drc-input"
+                                    type="digit"
+                                    value="{{drcConfig.minAngleStr}}"
+                                    disabled="{{!drcConfig.enableAngle}}"
+                                    data-field="minAngleDeg"
+                                    bindinput="onDrcInput"
+                                />
+                                <text class="drc-unit">°</text>
+                            </view>
+                        </view>
+
+                        <view class="drc-rule-row">
+                            <view class="drc-rule-toggle" data-key="enableBreak" bindtap="toggleDrcRule">
+                                <view class="drc-chk {{drcConfig.enableBreak ? 'drc-chk-on' : ''}}">{{drcConfig.enableBreak ? '✓' : ''}}</view>
+                                <view class="drc-rule-title-col">
+                                    <text class="drc-rule-name">波导断点</text>
+                                    <text class="drc-field-err" wx:if="{{drcInputErrors.breakMaxGapUm}}">{{drcInputErrors.breakMaxGapUm}}</text>
+                                    <text class="drc-rule-sub" wx:else>断口间隙 / 接头错位 / 未接通</text>
+                                </view>
+                            </view>
+                            <view class="drc-rule-input-wrap {{drcConfig.enableBreak ? '' : 'drc-input-disabled'}} {{drcInputErrors.breakMaxGapUm ? 'drc-input-err' : ''}}">
+                                <text class="drc-unit-prefix">≤</text>
+                                <input
+                                    class="drc-input"
+                                    type="digit"
+                                    value="{{drcConfig.breakMaxGapStr}}"
+                                    disabled="{{!drcConfig.enableBreak}}"
+                                    data-field="breakMaxGapUm"
+                                    bindinput="onDrcInput"
+                                />
+                                <text class="drc-unit">μm</text>
+                            </view>
+                        </view>
+
+                        <view class="drc-rule-row" wx:if="{{layers.length >= 2}}">
+                            <view class="drc-rule-toggle" data-key="enableOverlap" bindtap="toggleDrcRule">
+                                <view class="drc-chk {{drcConfig.enableOverlap ? 'drc-chk-on' : ''}}">{{drcConfig.enableOverlap ? '✓' : ''}}</view>
+                                <text class="drc-rule-name">指定层重叠</text>
+                            </view>
+                            <view class="drc-overlap-pickers {{drcConfig.enableOverlap ? '' : 'drc-input-disabled'}}">
+                                <picker mode="selector" range="{{drcLayerLabels}}" value="{{drcConfig.overlapLayerA}}" disabled="{{!drcConfig.enableOverlap}}" bindchange="onDrcOverlapLayerA">
+                                    <view class="drc-picker-pill">{{drcLayerLabels[drcConfig.overlapLayerA] || '层A'}} ▾</view>
+                                </picker>
+                                <text class="drc-cap-sym">∩</text>
+                                <picker mode="selector" range="{{drcLayerLabels}}" value="{{drcConfig.overlapLayerB}}" disabled="{{!drcConfig.enableOverlap}}" bindchange="onDrcOverlapLayerB">
+                                    <view class="drc-picker-pill">{{drcLayerLabels[drcConfig.overlapLayerB] || '层B'}} ▾</view>
+                                </picker>
+                            </view>
+                        </view>
+                    </view>
+                </scroll-view>
+                <view class="drc-footer">
+                    <view class="drc-btn drc-btn-primary" bindtap="startDrcCheck">开始 DRC 检查（{{drcConfig.scope === 'viewport' ? '当前视野' : '全版图'}}）</view>
+                </view>
+            </block>
+
+            <!-- 检查结果面板 -->
+            <view class="drc-results-pane" wx:else>
+                <view class="drc-empty" wx:if="{{!drcSummary}}">
+                    <text class="drc-empty-title">尚未运行检查</text>
+                    <text class="drc-empty-sub">请先在「规则」页设置工艺参数并点击开始检查</text>
+                    <view class="drc-btn drc-btn-primary drc-btn-sm" data-tab="config" bindtap="switchDrcTab">前往配置规则</view>
+                </view>
+                <view class="drc-empty" wx:elif="{{drcSummary.total === 0}}">
+                    <text class="{{drcSummary.isPass ? 'drc-pass-icon' : 'drc-warn-icon'}}">{{drcSummary.isPass ? '✓' : '!'}}</text>
+                    <text class="drc-empty-title">{{drcSummary.statusTitle}}</text>
+                    <text class="drc-empty-sub">{{drcSummary.cellLabel ? drcSummary.cellLabel + ' · ' : ''}}{{drcSummary.scopeLabel}} · {{drcSummary.coverageText}} · {{drcSummary.elapsedText}}</text>
+                    <text class="drc-audit-line" wx:if="{{drcSummary.rulesText}}">{{drcSummary.layersText ? '图层：' + drcSummary.layersText + ' | ' : ''}}{{drcSummary.rulesText}}</text>
+                    <view class="drc-warn-banner drc-warn-banner-full" wx:if="{{drcSummary.partialText}}">
+                        <text class="drc-warn-text">{{drcSummary.partialText}}</text>
+                    </view>
+                    <view class="drc-empty-ops">
+                        <view class="drc-btn drc-btn-ghost drc-btn-sm" data-tab="config" bindtap="switchDrcTab">调整规则</view>
+                        <view class="drc-btn drc-btn-primary drc-btn-sm" bindtap="startDrcCheck">重新检查</view>
+                    </view>
+                </view>
+                <block wx:else>
+                    <view class="drc-res-meta">
+                        <text class="drc-res-summary">{{drcSummary.scopeLabel}} · {{drcSummary.statusTitle}} · {{drcSummary.elapsedText}}</text>
+                        <view class="drc-res-ops">
+                            <text class="panel-action" bindtap="toggleDrcVisible">{{drcVisible ? '隐藏高亮' : '显示高亮'}}</text>
+                            <text class="panel-action" bindtap="clearDrcResults">清空</text>
+                        </view>
+                    </view>
+                    <text class="drc-audit-sub">{{drcSummary.cellLabel ? drcSummary.cellLabel + ' · ' : ''}}{{drcSummary.coverageText}}{{drcSummary.rulesText ? ' · ' + drcSummary.rulesText : ''}}</text>
+                    <view class="drc-warn-banner" wx:if="{{drcSummary.partialText}}">
+                        <text class="drc-warn-text">{{drcSummary.partialText}}</text>
+                    </view>
+                    <scroll-view class="drc-filter-scroll" scroll-x>
+                        <view class="drc-layer-scroll-inner">
+                            <view class="drc-fchip {{drcFilter === 'all' ? 'drc-fchip-on' : ''}}" data-filter="all" bindtap="setDrcFilter">全部 {{drcCounts.all}}</view>
+                            <view class="drc-fchip {{drcFilter === 'width' ? 'drc-fchip-on' : ''}}" wx:if="{{drcCounts.width > 0}}" data-filter="width" bindtap="setDrcFilter">线宽 {{drcCounts.width}}</view>
+                            <view class="drc-fchip {{drcFilter === 'space' ? 'drc-fchip-on' : ''}}" wx:if="{{drcCounts.space > 0}}" data-filter="space" bindtap="setDrcFilter">间距 {{drcCounts.space}}</view>
+                            <view class="drc-fchip {{drcFilter === 'angle' ? 'drc-fchip-on' : ''}}" wx:if="{{drcCounts.angle > 0}}" data-filter="angle" bindtap="setDrcFilter">尖角 {{drcCounts.angle}}</view>
+                            <view class="drc-fchip {{drcFilter === 'overlap' ? 'drc-fchip-on' : ''}}" wx:if="{{drcCounts.overlap > 0}}" data-filter="overlap" bindtap="setDrcFilter">重叠 {{drcCounts.overlap}}</view>
+                            <view class="drc-fchip {{drcFilter === 'break' ? 'drc-fchip-on' : ''}}" wx:if="{{drcCounts.break > 0}}" data-filter="break" bindtap="setDrcFilter">断点 {{drcCounts.break}}</view>
+                        </view>
+                    </scroll-view>
+                    <scroll-view class="drc-err-list" scroll-y style="height: {{drcListH}}px;">
+                        <view
+                            class="drc-err-row {{item.active ? 'drc-err-row-on' : ''}}"
+                            wx:for="{{drcFilteredErrors}}"
+                            wx:key="id"
+                            data-idx="{{item.idx}}"
+                            bindtap="onTapDrcErrorItem"
+                            hover-class="layer-row-pressed"
+                        >
+                            <text class="drc-type-badge drc-badge-{{item.type}}">{{item.typeLabel}}</text>
+                            <view class="drc-err-main">
+                                <text class="drc-err-summary">{{item.summary}}</text>
+                                <view class="drc-err-sub">
+                                    <view class="drc-err-dot" style="background: {{item.layerColor}};"></view>
+                                    <text class="drc-err-layer">{{item.layer}} · #{{item.idx + 1}}</text>
+                                </view>
+                            </view>
+                            <text class="drc-err-go">定位 ›</text>
+                        </view>
+                    </scroll-view>
+                </block>
+            </view>
+
+            <view class="drc-disclaimer">
+                <text class="drc-disclaimer-text">注：轻量化 DRC 不能替代代工厂的正式签核流程</text>
+            </view>
+        </view>
+
+        <!-- 底部展开态图层抽屉（贴底抽屉式，支持下滑或点「收起」折叠回底部快捷条） -->
+        <view class="panel layer-drawer {{darkBg ? 'panel-dark' : ''}}" wx:if="{{panelOpen}}">
+            <view
+                class="drawer-grab-wrap"
+                bindtap="closePanel"
+                bindtouchstart="onLayerBarTouchStart"
+                bindtouchend="onLayerBarTouchEnd"
+            >
+                <view class="drawer-grab"></view>
+            </view>
+            <view
+                class="panel-head drawer-head"
+                bindtouchstart="onLayerBarTouchStart"
+                bindtouchend="onLayerBarTouchEnd"
+            >
+                <text class="panel-title">图层管理</text>
+                <text class="panel-tip">已显 {{visibleLayerCount}}/{{layers.length}}</text>
+                <view class="panel-head-ops">
+                    <text class="panel-action" wx:if="{{hasPreSolo}}" bindtap="restorePreSolo">恢复组合</text>
+                    <text class="panel-action" wx:if="{{hasHiddenLayers}}" bindtap="showAllLayers">全显</text>
+                    <text class="panel-close" bindtap="closePanel">收起 ▾</text>
+                </view>
+            </view>
+            <scroll-view class="panel-body" scroll-y style="height: {{panelBodyH}}px;">
+                <view
+                    class="layer-row"
+                    wx:for="{{layers}}"
+                    wx:key="index"
+                    data-index="{{item.index}}"
+                    bindtap="toggleLayer"
+                    hover-class="layer-row-pressed"
+                >
+                    <view class="swatch" style="background: {{item.color}}; opacity: {{item.visible ? 1 : 0.15}}"></view>
+                    <text class="layer-label {{item.visible ? 'layer-on' : 'layer-off'}}">{{item.label}}</text>
+                    <text class="layer-count">{{item.countText}}</text>
+                    <text
+                        class="layer-solo {{item.solo ? 'layer-solo-on' : ''}}"
+                        wx:if="{{layers.length > 1}}"
+                        data-index="{{item.index}}"
+                        catchtap="soloLayer"
+                    >{{item.solo ? '仅看中' : '仅看'}}</text>
+                    <view class="dot {{item.visible ? 'dot-on' : ''}}"></view>
+                </view>
+            </scroll-view>
+            <view class="panel-foot">
+                <text class="panel-foot-text">{{versionText}}</text>
+            </view>
+        </view>
+
+        <view
+            class="canvas-tip {{!panelOpen && !cellPanelOpen && !regionPanelOpen && !drcPanelOpen && layers.length > 0 && renderMode !== 'canvas' ? 'canvas-tip-dock' : ''}}"
+            wx:if="{{canvasTip}}"
+            style="{{panelOpen ? 'bottom: ' + (panelBodyH + 116) + 'px;' : ''}}"
+        >
+            <text class="canvas-tip-text">{{canvasTip}}</text>
+        </view>
+    </view>
+
+    <view class="toolbar">
+        <view class="tool" bindtap="handleFit" hover-class="tool-pressed">
+            <text class="tool-icon">⛶</text>
+            <text class="tool-label">全图</text>
+        </view>
+        <view class="tool" bindtap="handleZoomIn" hover-class="tool-pressed">
+            <text class="tool-icon">⊕</text>
+            <text class="tool-label">放大</text>
+        </view>
+        <view class="tool" bindtap="handleZoomOut" hover-class="tool-pressed">
+            <text class="tool-icon">⊖</text>
+            <text class="tool-label">缩小</text>
+        </view>
+        <view class="tool {{wireframe ? 'tool-active' : ''}}" bindtap="toggleWireframe" hover-class="tool-pressed">
+            <text class="tool-icon {{wireframe ? 'icon-on' : ''}}">{{wireframe ? '◻' : '◼'}}</text>
+            <text class="tool-label {{wireframe ? 'label-on' : ''}}">{{wireframe ? '线框' : '填充'}}</text>
+        </view>
+        <view class="tool {{rulerMode ? 'tool-active' : ''}}" bindtap="toggleRuler" hover-class="tool-pressed">
+            <text class="tool-icon {{rulerMode ? 'icon-on' : ''}}">↔</text>
+            <text class="tool-label {{rulerMode ? 'label-on' : ''}}">测距</text>
+        </view>
+        <view class="tool {{annotMode ? 'tool-active' : ''}}" bindtap="toggleAnnot" hover-class="tool-pressed">
+            <view class="tool-icon-wrap">
+                <text class="tool-icon {{annotMode ? 'icon-on' : ''}}">✎</text>
+                <view class="tool-badge tool-badge-red" wx:if="{{annotCount > 0}}"></view>
+            </view>
+            <text class="tool-label {{annotMode ? 'label-on' : ''}}">标注</text>
+        </view>
+        <view class="tool {{panelOpen ? 'tool-active' : ''}}" bindtap="togglePanel" hover-class="tool-pressed">
+            <view class="tool-icon-wrap">
+                <text class="tool-icon {{panelOpen ? 'icon-on' : ''}}">≣</text>
+                <view class="tool-badge" wx:if="{{hasHiddenLayers}}"></view>
+            </view>
+            <text class="tool-label {{panelOpen ? 'label-on' : ''}}">图层</text>
+        </view>
+    </view>
+    </view>
+</view>

@@ -1,0 +1,28 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/viewer/viewer",
+    "pages/diff/diff"
+  ],
+  "subpackages": [
+    {
+      "root": "subpackages/view3d",
+      "name": "view3d",
+      "pages": [
+        "pages/view3d/view3d"
+      ]
+    }
+  ],
+  "window": {
+    "navigationBarTitleText": "GDS 版图查看",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f7f8fa",
+    "backgroundTextStyle": "light"
+  },
+  "style": "v2",
+  "pageOrientation": "auto",
+  "resizable": true,
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

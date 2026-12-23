@@ -1,0 +1,164 @@
+<view class="page {{isLandscape ? 'is-landscape' : ''}}">
+    <view class="hero">
+        <text class="eyebrow">GDSII VIEWER</text>
+        <text class="title">在手机上看版图</text>
+        <text class="subtitle">本地解析，不上传，不需要联网</text>
+    </view>
+
+    <view class="import-card" bindtap="handleImport" hover-class="card-pressed">
+        <view class="import-plus">
+            <text class="import-plus-text">＋</text>
+        </view>
+        <view class="import-text">
+            <text class="import-title">导入 GDS 文件</text>
+            <text class="import-desc">从微信聊天记录选择 .gds / .gdsii</text>
+        </view>
+        <text class="import-arrow">›</text>
+    </view>
+
+    <view class="diff-entry-card" bindtap="handleOpenDiff" hover-class="diff-entry-pressed">
+        <view class="diff-entry-icon">
+            <view class="diff-dot-r"></view>
+            <view class="diff-dot-g"></view>
+        </view>
+        <view class="import-text">
+            <text class="diff-entry-title">版本差异对比（XOR）</text>
+            <text class="diff-entry-desc">两版叠加同步缩放 · 红删绿增一键核对</text>
+        </view>
+        <text class="diff-entry-arrow">›</text>
+    </view>
+
+    <view class="diff-entry-card view3d-entry-card" bindtap="handleOpen3D" hover-class="diff-entry-pressed">
+        <view class="view3d-entry-icon">
+            <view class="view3d-layer l1"></view>
+            <view class="view3d-layer l2"></view>
+            <view class="view3d-layer l3"></view>
+        </view>
+        <view class="import-text">
+            <view class="view3d-title-row">
+                <text class="diff-entry-title">3D 立体示意图</text>
+                <text class="view3d-badge">3D</text>
+            </view>
+            <text class="diff-entry-desc">适合中小器件版图 · 工艺叠层 / 爆炸 / 剖切演示</text>
+        </view>
+        <text class="diff-entry-arrow">›</text>
+    </view>
+
+    <view class="notice" wx:if="{{notice}}">
+        <view class="notice-main" bindtap="handleNotice" hover-class="notice-pressed">
+            <view class="notice-dot"></view>
+            <view class="notice-body">
+                <text class="notice-title">本次更新有 {{notice.count}} 项新功能</text>
+                <text class="notice-sub">{{notice.summary}}</text>
+            </view>
+            <text class="notice-arrow">›</text>
+        </view>
+        <view class="notice-close" catchtap="handleNoticeClose" hover-class="notice-close-pressed">×</view>
+    </view>
+
+    <view class="cleanup-bar" wx:if="{{pendingCleanupCount > 0}}" bindtap="handleRetryCleanup" hover-class="cleanup-bar-pressed">
+        <text class="cleanup-bar-text">有 {{pendingCleanupCount}} 组已删文件的残留标注/书签未清理</text>
+        <text class="cleanup-bar-btn">重试清理</text>
+    </view>
+
+    <block wx:if="{{files.length > 0}}">
+        <view class="list-header">
+            <text class="list-title">本机文件</text>
+            <text class="list-count">{{files.length}}</text>
+            <text class="list-meta" wx:if="{{totalSizeText}}">共 {{totalSizeText}}</text>
+        </view>
+
+        <view class="search-bar" wx:if="{{files.length >= 4 || searchQuery}}">
+            <input
+                class="search-input"
+                value="{{searchQuery}}"
+                placeholder="按文件名搜索…"
+                placeholder-class="search-ph"
+                bindinput="onSearchInput"
+            />
+            <text class="search-clear" wx:if="{{searchQuery}}" bindtap="clearSearch">清除</text>
+        </view>
+
+        <view
+            class="file-item"
+            wx:for="{{filteredFiles}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="handleOpen"
+            hover-class="file-pressed"
+        >
+            <view class="file-badge">
+                <text class="file-badge-text">GDS</text>
+            </view>
+            <view class="file-main">
+                <text class="file-name">{{item.name}}</text>
+                <text class="file-detail">{{item.detail}}</text>
+                <view class="file-foot">
+                    <text class="file-size">{{item.sizeText}}</text>
+                    <text class="file-sep">·</text>
+                    <text class="file-date">{{item.dateText}}</text>
+                    <text class="file-tag tag-recent" wx:if="{{item.recent}}">上次查看</text>
+                    <text class="file-tag tag-warn" wx:if="{{item.incomplete}}">不完整</text>
+                    <text class="file-tag tag-sample" wx:if="{{item.sampled}}">已采样</text>
+                    <text class="file-tag tag-temp" wx:if="{{item.temp}}">临时</text>
+                </view>
+            </view>
+            <view
+                class="file-del"
+                catchtap="handleDelete"
+                hover-class="del-pressed"
+                hover-stop-propagation="true"
+                data-id="{{item.id}}"
+                data-name="{{item.name}}"
+            >删除</view>
+        </view>
+
+        <view class="search-empty" wx:if="{{filteredFiles.length === 0 && searchQuery}}">
+            <text class="search-empty-text">未找到包含「{{searchQuery}}」的文件</text>
+            <text class="search-empty-clear" bindtap="clearSearch">清除筛选</text>
+        </view>
+    </block>
+
+    <view class="empty" wx:else>
+        <view class="empty-art">
+            <view class="empty-frame"></view>
+            <view class="empty-block b1"></view>
+            <view class="empty-block b2"></view>
+            <view class="empty-block b3"></view>
+        </view>
+        <text class="empty-title">还没有版图</text>
+        <text class="empty-desc">从微信聊天记录里选一个 .gds 文件开始</text>
+    </view>
+
+    <view class="note">
+        <text class="note-text">文件只保存在这台手机上。支持 GDSII（.gds / .gdsii），暂不支持 OASIS。</text>
+    </view>
+
+    <view class="log">
+        <view class="log-bar" bindtap="toggleLog" hover-class="log-bar-pressed">
+            <text class="log-bar-title">更新日志</text>
+            <text class="log-bar-hint" wx:if="{{logMore}}">{{logAll ? '收起' : '展开全部'}}</text>
+        </view>
+        <view class="log-item" wx:for="{{logList}}" wx:key="version">
+            <view class="log-head">
+                <text class="log-date">{{item.date}}</text>
+                <text class="log-ver">{{item.version}}</text>
+            </view>
+            <view class="log-row" wx:for="{{item.items}}" wx:for-item="row" wx:key="text">
+                <text class="log-tag log-tag-{{row.tag}}">{{row.tagText}}</text>
+                <text class="log-text">{{row.text}}</text>
+            </view>
+        </view>
+    </view>
+
+    <view class="version">
+        <text class="version-text">{{versionText}}</text>
+    </view>
+
+    <view class="mask" wx:if="{{busy}}">
+        <view class="mask-box">
+            <view class="spinner"></view>
+            <text class="mask-text">{{busyText}}</text>
+        </view>
+    </view>
+</view>

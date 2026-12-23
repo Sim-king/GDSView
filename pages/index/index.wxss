@@ -1,0 +1,1228 @@
+.page {
+    box-sizing: border-box;
+    min-height: 100vh;
+    padding: 48rpx 32rpx 80rpx;
+    background: #f7f8fa;
+}
+
+/* ---------- 头部 ---------- */
+
+.hero {
+    display: flex;
+    flex-direction: column;
+}
+
+.eyebrow {
+    color: #2563eb;
+    font-size: 21rpx;
+    font-weight: 600;
+    letter-spacing: 5rpx;
+}
+
+.title {
+    margin-top: 16rpx;
+    color: #1f2329;
+    font-size: 52rpx;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -1rpx;
+}
+
+.subtitle {
+    margin-top: 12rpx;
+    color: #7c8595;
+    font-size: 26rpx;
+    line-height: 1.6;
+}
+
+/* ---------- 新功能提醒 ---------- */
+
+.notice {
+    display: flex;
+    margin-top: 32rpx;
+    align-items: center;
+    border: 2rpx solid #cfe0ff;
+    border-radius: 20rpx;
+    background: #f2f7ff;
+    overflow: hidden;
+}
+
+.notice-main {
+    display: flex;
+    flex: 1;
+    padding: 22rpx 8rpx 22rpx 24rpx;
+    align-items: center;
+}
+
+.notice-pressed {
+    background: #e8f1ff;
+}
+
+.notice-dot {
+    width: 14rpx;
+    height: 14rpx;
+    flex: none;
+    border-radius: 50%;
+    background: #2563eb;
+}
+
+.notice-body {
+    display: flex;
+    flex: 1;
+    margin-left: 18rpx;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.notice-title {
+    color: #1d4ed8;
+    font-size: 25rpx;
+    font-weight: 600;
+}
+
+.notice-sub {
+    margin-top: 6rpx;
+    color: #5a7bb5;
+    font-size: 22rpx;
+    line-height: 1.45;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.notice-arrow {
+    margin-left: 10rpx;
+    color: #93aede;
+    font-size: 34rpx;
+    font-weight: 300;
+    line-height: 1;
+}
+
+.notice-close {
+    display: flex;
+    width: 68rpx;
+    align-self: stretch;
+    align-items: center;
+    justify-content: center;
+    color: #a8bbdb;
+    font-size: 30rpx;
+    line-height: 1;
+}
+
+.notice-close-pressed {
+    background: #e2edff;
+    color: #6b83ac;
+}
+
+/* ---------- 导入卡片 ---------- */
+
+.import-card {
+    display: flex;
+    margin-top: 44rpx;
+    padding: 30rpx 28rpx;
+    align-items: center;
+    border: 2rpx solid #dfe4ec;
+    border-radius: 24rpx;
+    background: #ffffff;
+    box-shadow: 0 2rpx 10rpx rgba(31, 35, 41, 0.04);
+}
+
+.card-pressed {
+    background: #f9fbff;
+    border-color: #c7d7f7;
+}
+
+.import-plus {
+    display: flex;
+    width: 84rpx;
+    height: 84rpx;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 20rpx;
+    background: #eaf1ff;
+}
+
+.import-plus-text {
+    color: #2563eb;
+    font-size: 40rpx;
+    font-weight: 300;
+    line-height: 1;
+}
+
+.import-text {
+    display: flex;
+    flex: 1;
+    margin-left: 24rpx;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.import-title {
+    color: #1f2329;
+    font-size: 31rpx;
+    font-weight: 600;
+}
+
+.import-desc {
+    margin-top: 8rpx;
+    color: #8a919e;
+    font-size: 23rpx;
+}
+
+.import-arrow {
+    margin-left: 12rpx;
+    color: #c3c9d1;
+    font-size: 40rpx;
+    font-weight: 300;
+    line-height: 1;
+}
+
+/* ---------- 列表 ---------- */
+
+.list-header {
+    display: flex;
+    margin: 48rpx 0 18rpx;
+    align-items: center;
+}
+
+.list-title {
+    color: #1f2329;
+    font-size: 27rpx;
+    font-weight: 600;
+}
+
+.list-count {
+    margin-left: 12rpx;
+    padding: 0 12rpx;
+    border-radius: 14rpx;
+    background: #eaf1ff;
+    color: #2563eb;
+    font-size: 20rpx;
+    line-height: 30rpx;
+}
+
+.list-meta {
+    margin-left: auto;
+    color: #939aa6;
+    font-size: 21rpx;
+    font-variant-numeric: tabular-nums;
+}
+
+.file-item {
+    display: flex;
+    margin-bottom: 16rpx;
+    padding: 26rpx 24rpx;
+    align-items: center;
+    border: 2rpx solid #e9ecf1;
+    border-radius: 22rpx;
+    background: #ffffff;
+}
+
+.file-pressed {
+    background: #f7f9fc;
+}
+
+.file-badge {
+    display: flex;
+    width: 76rpx;
+    height: 76rpx;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 18rpx;
+    background: #eef4ff;
+}
+
+.file-badge-text {
+    color: #2563eb;
+    font-size: 21rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+}
+
+.file-main {
+    display: flex;
+    flex: 1;
+    margin-left: 22rpx;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.file-name {
+    color: #1f2329;
+    font-size: 29rpx;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-detail {
+    margin-top: 8rpx;
+    color: #5c6470;
+    font-size: 23rpx;
+    line-height: 1.45;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-foot {
+    display: flex;
+    margin-top: 8rpx;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.file-size,
+.file-date {
+    color: #a0a7b2;
+    font-size: 21rpx;
+}
+
+.file-sep {
+    margin: 0 8rpx;
+    color: #d5dae1;
+    font-size: 21rpx;
+}
+
+.file-tag {
+    margin-left: 10rpx;
+    padding: 0 10rpx;
+    border-radius: 8rpx;
+    font-size: 19rpx;
+    line-height: 30rpx;
+}
+
+.tag-recent {
+    background: #eff6ff;
+    color: #2563eb;
+    font-weight: 600;
+}
+
+.tag-warn {
+    background: #fee2e2;
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.search-bar {
+    display: flex;
+    align-items: center;
+    margin-bottom: 18rpx;
+    padding: 8rpx 20rpx;
+    border-radius: 16rpx;
+    border: 2rpx solid #e6eaf0;
+    background: #ffffff;
+}
+
+.search-input {
+    flex: 1;
+    height: 52rpx;
+    color: #1f2329;
+    font-size: 24rpx;
+}
+
+.search-ph {
+    color: #94a3b8;
+}
+
+.search-clear {
+    margin-left: 14rpx;
+    color: #2563eb;
+    font-size: 22rpx;
+}
+
+.search-empty {
+    padding: 36rpx 20rpx;
+    text-align: center;
+}
+
+.search-empty-text {
+    color: #94a3b8;
+    font-size: 24rpx;
+}
+
+.tag-sample {
+    background: #fdf0e3;
+    color: #b8620c;
+}
+
+.tag-temp {
+    background: #f2f4f7;
+    color: #8a919e;
+}
+
+.file-del {
+    margin-left: 16rpx;
+    padding: 12rpx 18rpx;
+    flex: none;
+    border-radius: 12rpx;
+    background: #f5f6f8;
+    color: #8a919e;
+    font-size: 23rpx;
+}
+
+.del-pressed {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+/* ---------- 空态 ---------- */
+
+.empty {
+    display: flex;
+    margin-top: 44rpx;
+    padding: 56rpx 36rpx 44rpx;
+    align-items: center;
+    flex-direction: column;
+    border: 2rpx solid #e9ecf1;
+    border-radius: 26rpx;
+    background: #ffffff;
+}
+
+.empty-art {
+    position: relative;
+    width: 208rpx;
+    height: 144rpx;
+}
+
+.empty-frame {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border: 3rpx dashed #d5dae1;
+    border-radius: 18rpx;
+}
+
+.empty-block {
+    position: absolute;
+    border-radius: 5rpx;
+    background: #e4eaf5;
+}
+
+.b1 {
+    left: 30rpx;
+    top: 40rpx;
+    width: 62rpx;
+    height: 42rpx;
+    background: #cfdcf5;
+}
+
+.b2 {
+    left: 104rpx;
+    top: 28rpx;
+    width: 40rpx;
+    height: 30rpx;
+    background: #dbe4f7;
+}
+
+.b3 {
+    left: 104rpx;
+    top: 70rpx;
+    width: 72rpx;
+    height: 26rpx;
+    background: #e6ecf8;
+}
+
+.empty-title {
+    margin-top: 28rpx;
+    color: #1f2329;
+    font-size: 30rpx;
+    font-weight: 600;
+}
+
+.empty-desc {
+    margin-top: 10rpx;
+    color: #8a919e;
+    font-size: 23rpx;
+    line-height: 1.6;
+    text-align: center;
+}
+
+/* ---------- 更新日志 ---------- */
+
+.log {
+    margin-top: 36rpx;
+}
+
+.log-bar {
+    display: flex;
+    padding: 0 6rpx 4rpx;
+    align-items: baseline;
+}
+
+.log-bar-pressed {
+    opacity: 0.6;
+}
+
+.log-bar-title {
+    color: #5c6470;
+    font-size: 25rpx;
+    font-weight: 600;
+    letter-spacing: 0.5rpx;
+}
+
+.log-bar-hint {
+    margin-left: auto;
+    color: #2563eb;
+    font-size: 22rpx;
+}
+
+.log-item {
+    margin-top: 18rpx;
+    padding: 24rpx 24rpx 8rpx;
+    border: 2rpx solid #eaedf2;
+    border-radius: 20rpx;
+    background: #ffffff;
+}
+
+.log-head {
+    display: flex;
+    align-items: baseline;
+}
+
+.log-date {
+    color: #1f2329;
+    font-size: 26rpx;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.log-ver {
+    margin-left: 14rpx;
+    color: #c0c6d0;
+    font-size: 21rpx;
+    font-variant-numeric: tabular-nums;
+}
+
+.log-row {
+    display: flex;
+    margin-top: 16rpx;
+    padding-bottom: 16rpx;
+    align-items: flex-start;
+    border-bottom: 2rpx solid #f4f6f9;
+}
+
+.log-row:last-child {
+    border-bottom: none;
+}
+
+.log-tag {
+    margin-right: 14rpx;
+    margin-top: 1rpx;
+    padding: 0 12rpx;
+    flex: none;
+    border-radius: 8rpx;
+    font-size: 20rpx;
+    line-height: 34rpx;
+}
+
+.log-tag-new {
+    background: #e7f0ff;
+    color: #1d4ed8;
+}
+
+.log-tag-improve {
+    background: #e8f6ee;
+    color: #1a7f47;
+}
+
+.log-tag-fix {
+    background: #fdf0e3;
+    color: #b8620c;
+}
+
+.log-text {
+    flex: 1;
+    color: #565e6a;
+    font-size: 24rpx;
+    line-height: 1.6;
+}
+
+/* ---------- 说明 / 遮罩 ---------- */
+
+.note {
+    margin-top: 36rpx;
+    padding: 0 6rpx;
+}
+
+.note-text {
+    color: #a0a7b2;
+    font-size: 21rpx;
+    line-height: 1.7;
+}
+
+.version {
+    margin-top: 40rpx;
+    padding-bottom: 8rpx;
+    text-align: center;
+}
+
+.version-text {
+    color: #c0c6d0;
+    font-size: 20rpx;
+    letter-spacing: 0.5rpx;
+    font-variant-numeric: tabular-nums;
+}
+
+.mask {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(20, 26, 36, 0.32);
+}
+
+.mask-box {
+    display: flex;
+    width: 400rpx;
+    padding: 44rpx 32rpx;
+    align-items: center;
+    flex-direction: column;
+    border-radius: 24rpx;
+    background: #ffffff;
+    box-shadow: 0 12rpx 48rpx rgba(20, 26, 36, 0.18);
+}
+
+.spinner {
+    width: 44rpx;
+    height: 44rpx;
+    border: 6rpx solid #e6eefc;
+    border-top-color: #2563eb;
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.mask-text {
+    margin-top: 22rpx;
+    color: #3f4750;
+    font-size: 25rpx;
+    text-align: center;
+}
+
+.search-empty-clear {
+    display: inline-block;
+    margin-top: 14rpx;
+    padding: 8rpx 24rpx;
+    border-radius: 999rpx;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 24rpx;
+    font-weight: 600;
+}
+
+
+/* ---------- 版本差异对比（XOR）首页入口卡片 ---------- */
+
+.diff-entry-card {
+    display: flex;
+    align-items: center;
+    margin-top: 20rpx;
+    padding: 24rpx 28rpx;
+    border-radius: 24rpx;
+    background: #ffffff;
+    border: 2rpx solid #e2e8f0;
+    box-shadow: 0 6rpx 18rpx rgba(15, 23, 42, 0.04);
+}
+
+.diff-entry-pressed {
+    background: #f8fafc;
+}
+
+.diff-entry-icon {
+    position: relative;
+    width: 72rpx;
+    height: 72rpx;
+    flex: none;
+    border-radius: 20rpx;
+    background: #f1f5f9;
+}
+
+.diff-dot-r {
+    position: absolute;
+    left: 16rpx;
+    top: 18rpx;
+    width: 28rpx;
+    height: 28rpx;
+    border-radius: 8rpx;
+    background: rgba(239, 68, 68, 0.85);
+}
+
+.diff-dot-g {
+    position: absolute;
+    right: 16rpx;
+    bottom: 18rpx;
+    width: 28rpx;
+    height: 28rpx;
+    border-radius: 8rpx;
+    background: rgba(22, 163, 74, 0.85);
+}
+
+.diff-entry-title {
+    color: #0f172a;
+    font-size: 30rpx;
+    font-weight: 600;
+}
+
+.diff-entry-desc {
+    margin-top: 6rpx;
+    color: #64748b;
+    font-size: 23rpx;
+}
+
+.diff-entry-arrow {
+    margin-left: 12rpx;
+    color: #94a3b8;
+    font-size: 40rpx;
+    font-weight: 300;
+    line-height: 1;
+}
+
+/* ---------- 3D 立体示意图首页入口卡片 ---------- */
+
+.view3d-entry-card {
+    border-color: #dbeafe;
+    background: linear-gradient(135deg, #ffffff 0%, #f8faff 100%);
+}
+
+.view3d-entry-icon {
+    position: relative;
+    width: 72rpx;
+    height: 72rpx;
+    flex: none;
+    border-radius: 20rpx;
+    background: #eef2ff;
+}
+
+.view3d-layer {
+    position: absolute;
+    left: 15rpx;
+    width: 42rpx;
+    height: 14rpx;
+    border-radius: 6rpx;
+    transform: skewX(-18deg);
+}
+
+.view3d-layer.l1 {
+    bottom: 13rpx;
+    background: rgba(99, 102, 241, 0.42);
+}
+
+.view3d-layer.l2 {
+    bottom: 26rpx;
+    background: rgba(59, 130, 246, 0.72);
+}
+
+.view3d-layer.l3 {
+    top: 15rpx;
+    background: rgba(79, 70, 229, 0.92);
+}
+
+.view3d-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10rpx;
+}
+
+.view3d-badge {
+    padding: 2rpx 10rpx;
+    border-radius: 999rpx;
+    background: #e0e7ff;
+    color: #4338ca;
+    font-size: 18rpx;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.cleanup-bar {
+    display: flex;
+    margin-top: 20rpx;
+    padding: 18rpx 22rpx;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+    border: 2rpx solid #fde68a;
+    border-radius: 18rpx;
+    background: #fffbeb;
+}
+
+.cleanup-bar-pressed {
+    background: #fef3c7;
+}
+
+.cleanup-bar-text {
+    flex: 1;
+    color: #92400e;
+    font-size: 24rpx;
+    line-height: 1.4;
+}
+
+.cleanup-bar-btn {
+    flex: none;
+    padding: 8rpx 18rpx;
+    border-radius: 999rpx;
+    background: #d97706;
+    color: #ffffff;
+    font-size: 23rpx;
+    font-weight: 600;
+}
+
+/* ---------- 首页横屏紧凑适配（单份去重纯 px 规则，0 重复 / 0 冲突） ---------- */
+
+.page.is-landscape {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 18px 24px 32px;
+}
+
+.is-landscape .eyebrow {
+    font-size: 10.5px;
+    letter-spacing: 2.5px;
+}
+
+.is-landscape .title {
+    margin-top: 8px;
+    font-size: 26px;
+    letter-spacing: -0.5px;
+}
+
+.is-landscape .subtitle {
+    margin-top: 6px;
+    font-size: 13px;
+}
+
+.is-landscape .notice {
+    margin-top: 16px;
+    border: 1px solid #cfe0ff;
+    border-radius: 10px;
+}
+
+.is-landscape .notice-main {
+    padding: 11px 4px 11px 12px;
+}
+
+.is-landscape .notice-dot {
+    width: 7px;
+    height: 7px;
+}
+
+.is-landscape .notice-body {
+    margin-left: 9px;
+}
+
+.is-landscape .notice-title {
+    font-size: 12.5px;
+}
+
+.is-landscape .notice-sub {
+    margin-top: 3px;
+    font-size: 11px;
+}
+
+.is-landscape .notice-arrow {
+    margin-left: 5px;
+    font-size: 17px;
+}
+
+.is-landscape .notice-close {
+    width: 34px;
+    font-size: 15px;
+}
+
+.is-landscape .import-card {
+    margin-top: 22px;
+    padding: 15px 14px;
+    border: 1px solid #dfe4ec;
+    border-radius: 12px;
+    box-shadow: 0 1px 5px rgba(31, 35, 41, 0.04);
+}
+
+.is-landscape .import-plus {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+}
+
+.is-landscape .import-plus-text {
+    font-size: 20px;
+}
+
+.is-landscape .import-text {
+    margin-left: 12px;
+}
+
+.is-landscape .import-title {
+    font-size: 15.5px;
+}
+
+.is-landscape .import-desc {
+    margin-top: 4px;
+    font-size: 11.5px;
+}
+
+.is-landscape .import-arrow {
+    margin-left: 6px;
+    font-size: 20px;
+}
+
+.is-landscape .list-header {
+    margin: 24px 0 9px;
+}
+
+.is-landscape .list-title {
+    font-size: 13.5px;
+}
+
+.is-landscape .list-count {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 7px;
+    font-size: 10px;
+    line-height: 15px;
+}
+
+.is-landscape .list-meta {
+    font-size: 10.5px;
+}
+
+.is-landscape .file-item {
+    margin-bottom: 8px;
+    padding: 13px 12px;
+    border: 1px solid #e9ecf1;
+    border-radius: 11px;
+}
+
+.is-landscape .file-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+}
+
+.is-landscape .file-badge-text {
+    font-size: 10.5px;
+    letter-spacing: 0.5px;
+}
+
+.is-landscape .file-main {
+    margin-left: 11px;
+}
+
+.is-landscape .file-name {
+    font-size: 14.5px;
+}
+
+.is-landscape .file-detail {
+    margin-top: 4px;
+    font-size: 11.5px;
+}
+
+.is-landscape .file-foot {
+    margin-top: 4px;
+}
+
+.is-landscape .file-size {
+    font-size: 10.5px;
+}
+
+.is-landscape .file-date {
+    font-size: 10.5px;
+}
+
+.is-landscape .file-sep {
+    margin: 0 4px;
+    font-size: 10.5px;
+}
+
+.is-landscape .file-tag {
+    margin-left: 5px;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 9.5px;
+    line-height: 15px;
+}
+
+.is-landscape .search-bar {
+    margin-bottom: 9px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid #e6eaf0;
+}
+
+.is-landscape .search-input {
+    height: 26px;
+    font-size: 12px;
+}
+
+.is-landscape .search-clear {
+    margin-left: 7px;
+    font-size: 11px;
+}
+
+.is-landscape .search-empty {
+    padding: 18px 10px;
+}
+
+.is-landscape .search-empty-text {
+    font-size: 12px;
+}
+
+.is-landscape .file-del {
+    margin-left: 8px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+}
+
+.is-landscape .empty {
+    margin-top: 22px;
+    padding: 28px 18px 22px;
+    border: 1px solid #e9ecf1;
+    border-radius: 13px;
+}
+
+.is-landscape .empty-art {
+    width: 104px;
+    height: 72px;
+}
+
+.is-landscape .empty-frame {
+    border: 1.5px dashed #d5dae1;
+    border-radius: 9px;
+}
+
+.is-landscape .empty-block {
+    border-radius: 2.5px;
+}
+
+.is-landscape .b1 {
+    left: 15px;
+    top: 20px;
+    width: 31px;
+    height: 21px;
+}
+
+.is-landscape .b2 {
+    left: 52px;
+    top: 14px;
+    width: 20px;
+    height: 15px;
+}
+
+.is-landscape .b3 {
+    left: 52px;
+    top: 35px;
+    width: 36px;
+    height: 13px;
+}
+
+.is-landscape .empty-title {
+    margin-top: 14px;
+    font-size: 15px;
+}
+
+.is-landscape .empty-desc {
+    margin-top: 5px;
+    font-size: 11.5px;
+}
+
+.is-landscape .log {
+    margin-top: 18px;
+}
+
+.is-landscape .log-bar {
+    padding: 0 3px 2px;
+}
+
+.is-landscape .log-bar-title {
+    font-size: 12.5px;
+    letter-spacing: 0.3px;
+}
+
+.is-landscape .log-bar-hint {
+    font-size: 11px;
+}
+
+.is-landscape .log-item {
+    margin-top: 9px;
+    padding: 12px 12px 4px;
+    border: 1px solid #eaedf2;
+    border-radius: 10px;
+}
+
+.is-landscape .log-date {
+    font-size: 13px;
+}
+
+.is-landscape .log-ver {
+    margin-left: 7px;
+    font-size: 10.5px;
+}
+
+.is-landscape .log-row {
+    margin-top: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f4f6f9;
+}
+
+.is-landscape .log-tag {
+    margin-right: 7px;
+    margin-top: 0.5px;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    line-height: 17px;
+}
+
+.is-landscape .log-text {
+    font-size: 12px;
+}
+
+.is-landscape .note {
+    margin-top: 18px;
+    padding: 0 3px;
+}
+
+.is-landscape .note-text {
+    font-size: 10.5px;
+}
+
+.is-landscape .version {
+    margin-top: 20px;
+    padding-bottom: 4px;
+}
+
+.is-landscape .version-text {
+    font-size: 10px;
+    letter-spacing: 0.3px;
+}
+
+.is-landscape .mask-box {
+    width: 200px;
+    padding: 22px 16px;
+    border-radius: 12px;
+    box-shadow: 0 6px 24px rgba(20, 26, 36, 0.18);
+}
+
+.is-landscape .spinner {
+    width: 22px;
+    height: 22px;
+    border: 3px solid #e6eefc;
+}
+
+.is-landscape .mask-text {
+    margin-top: 11px;
+    font-size: 12.5px;
+}
+
+.is-landscape .search-empty-clear {
+    margin-top: 7px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+}
+
+.is-landscape .diff-entry-card {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 3px 9px rgba(15, 23, 42, 0.04);
+}
+
+.is-landscape .diff-entry-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+}
+
+.is-landscape .diff-dot-r {
+    left: 8px;
+    top: 9px;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+}
+
+.is-landscape .diff-dot-g {
+    right: 8px;
+    bottom: 9px;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+}
+
+.is-landscape .diff-entry-title {
+    font-size: 15px;
+}
+
+.is-landscape .diff-entry-desc {
+    margin-top: 3px;
+    font-size: 11.5px;
+}
+
+.is-landscape .diff-entry-arrow {
+    margin-left: 6px;
+    font-size: 20px;
+}
+
+.is-landscape .view3d-entry-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+}
+
+.is-landscape .view3d-layer {
+    left: 7px;
+    width: 21px;
+    height: 7px;
+    border-radius: 3px;
+}
+
+.is-landscape .view3d-layer.l1 {
+    bottom: 6px;
+}
+
+.is-landscape .view3d-layer.l2 {
+    bottom: 13px;
+}
+
+.is-landscape .view3d-layer.l3 {
+    top: 7px;
+}
+
+.is-landscape .view3d-badge {
+    padding: 1px 5px;
+    font-size: 9px;
+}
+
+.is-landscape .cleanup-bar {
+    margin-top: 10px;
+    padding: 9px 11px;
+    gap: 8px;
+    border: 1px solid #fde68a;
+    border-radius: 9px;
+}
+
+.is-landscape .cleanup-bar-text {
+    font-size: 12px;
+}
+
+.is-landscape .cleanup-bar-btn {
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+}
