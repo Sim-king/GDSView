@@ -45,7 +45,7 @@ GDSView is an offline-first WeChat Mini Program for inspecting GDSII semiconduct
 ### 1. 在微信开发者工具中运行
 
 ```bash
-git clone https://github.com/lihengwang121-maker/GDSView.git
+git clone https://github.com/Sim-king/GDSView.git
 cd GDSView
 ```
 
